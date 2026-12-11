@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Filament\Auth;
+
+use Filament\Auth\Pages\Login as BaseLogin;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Component;
+use Illuminate\Validation\ValidationException;
+
+class Login extends BaseLogin
+{
+    /**
+     * O painel também autentica pelo nome de usuário.
+     */
+    protected function getEmailFormComponent(): Component
+    {
+        return TextInput::make('username')
+            ->label('Nome de usuário')
+            ->required()
+            ->autocomplete('username')
+            ->autofocus();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function getCredentialsFromFormData(array $data): array
+    {
+        return [
+            'username' => $data['username'],
+            'password' => $data['password'],
+        ];
+    }
+
+    protected function throwFailureValidationException(): never
+    {
+        throw ValidationException::withMessages([
+            'data.username' => __('filament-panels::auth/pages/login.messages.failed'),
+        ]);
+    }
+}

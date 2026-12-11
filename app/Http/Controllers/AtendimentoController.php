@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\AtendimentoRequest;
+use App\Models\Chamado;
+use App\Models\DefinicaoProblema;
+use App\Models\Material;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class AtendimentoController extends Controller
+{
+    /**
+     * Exibe a tela do técnico para registrar o atendimento.
+     */
+    public function create(Request $request, Chamado $chamado): View|RedirectResponse
+    {
+        abort_unless($chamado->podeSerAtendidoPor($request->user()), 403);
+
+        if ($chamado->atendimento()->exists()) {
+            return redirect()
+                ->route('chamados.show', $chamado)
+                ->with('error', 'Este chamado já possui um atendimento registrado.');
+        }
+
+        $chamado->load(['area', 'unidade', 'setor', 'user', 'ativo.tipoAtivo']);
+
+        $definicoes = DefinicaoProblema::where('area_id', $chamado->area_id)
+            ->orderBy('nome')
+            ->get();
+
+        $tipoAtivoId = $chamado->ativo?->tipo_ativo_id;
+
+        $materiais = Material::with('tiposAtivos')
+            ->orderBy('nome')
+            ->get()
+            ->sortByDesc(fn (Material $material) => $tipoAtivoId !== null
+                && $material->tiposAtivos->contains('id', $tipoAtivoId))
+            ->values();
+
+        return view('atendimentos.create', compact('chamado', 'definicoes', 'materiais', 'tipoAtivoId'));
+    }
+
+    /**
+     * Registra o atendimento e conclui o chamado.
+     */
+    public function store(AtendimentoRequest $request, Chamado $chamado): RedirectResponse
+    {
+        abort_unless($chamado->podeSerAtendidoPor($request->user()), 403);
+
+        if ($chamado->atendimento()->exists()) {
+            return redirect()
+                ->route('chamados.show', $chamado)
+                ->with('error', 'Este chamado já possui um atendimento registrado.');
+        }
+
+        $dados = $request->validated();
+
+        DB::transaction(function () use ($chamado, $request, $dados) {
+            $atendimento = $chamado->atendimento()->create([
+                'tecnico_id' => $request->user()->id,
+                'definicao_problema_id' => $dados['definicao_problema_id'],
+                'descricao_situacao' => $dados['descricao_situacao'],
+                'descricao_problema' => $dados['descricao_problema'],
+            ]);
+
+            $quantidades = collect($dados['materiais'] ?? [])
+                ->filter(fn ($quantidade, $materialId) => is_numeric($materialId) && (float) $quantidade > 0)
+                ->map(fn ($quantidade) => (float) $quantidade);
+
+            $idsValidos = Material::whereIn('id', $quantidades->keys())->pluck('id');
+
+            $materiais = [];
+
+            foreach ($quantidades as $materialId => $quantidade) {
+                if ($idsValidos->contains((int) $materialId)) {
+                    $materiais[(int) $materialId] = ['quantidade' => $quantidade];
+                }
+            }
+
+            if ($materiais !== []) {
+                $atendimento->materiais()->sync($materiais);
+            }
+
+            $chamado->update(['status' => 'concluido']);
+
+            $chamado->historicos()->create([
+                'user_id' => $request->user()->id,
+                'tipo' => 'tecnico',
+                'descricao' => 'Técnico '.$request->user()->name.' cadastrado no chamado.',
+            ]);
+        });
+
+        return redirect()
+            ->route('chamados.show', $chamado)
+            ->with('success', 'Atendimento registrado e chamado concluído com sucesso.');
+    }
+}

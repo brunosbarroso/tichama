@@ -1,0 +1,298 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Area;
+use App\Models\Atendimento;
+use App\Models\Ativo;
+use App\Models\Chamado;
+use App\Models\DefinicaoProblema;
+use App\Models\Material;
+use App\Models\Setor;
+use App\Models\TipoAtivo;
+use App\Models\Unidade;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class AtendimentoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $solicitante;
+
+    protected User $tecnico;
+
+    protected User $outroTecnico;
+
+    protected Area $area;
+
+    protected Area $outraArea;
+
+    protected Chamado $chamado;
+
+    protected DefinicaoProblema $definicao;
+
+    protected Material $material;
+
+    protected Unidade $unidade;
+
+    protected Setor $setor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Role::findOrCreate('tecnico', 'web');
+
+        $this->area = Area::create(['nome' => 'TI', 'slug' => 'ti']);
+        $this->outraArea = Area::create(['nome' => 'Manutenção', 'slug' => 'manutencao']);
+
+        $this->unidade = Unidade::create(['nome' => 'HFM']);
+        $this->setor = $this->unidade->setores()->create(['nome' => 'Pronto Socorro']);
+
+        $this->solicitante = User::factory()->create();
+
+        $this->tecnico = User::factory()->create(['area_id' => $this->area->id]);
+        $this->tecnico->assignRole('tecnico');
+
+        $this->outroTecnico = User::factory()->create(['area_id' => $this->outraArea->id]);
+        $this->outroTecnico->assignRole('tecnico');
+
+        $this->chamado = $this->solicitante->chamados()->create([
+            'area_id' => $this->area->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'titulo' => 'Computador não liga',
+            'descricao' => 'O computador da recepção não liga.',
+            'prioridade' => 'alta',
+            'status' => 'aberto',
+        ]);
+
+        $this->definicao = DefinicaoProblema::create([
+            'area_id' => $this->area->id,
+            'nome' => 'Falha de hardware',
+        ]);
+
+        $this->material = Material::create([
+            'nome' => 'Cabo de rede',
+            'unidade_medida' => 'm',
+        ]);
+    }
+
+    public function test_guests_are_redirected_from_attendance(): void
+    {
+        $this->get(route('atendimentos.create', $this->chamado))->assertRedirect(route('login'));
+
+        $this->post(route('atendimentos.store', $this->chamado), [])
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_user_without_the_tecnico_role_cannot_attend(): void
+    {
+        $this->actingAs($this->solicitante)
+            ->get(route('atendimentos.create', $this->chamado))
+            ->assertForbidden();
+
+        $this->actingAs($this->solicitante)
+            ->post(route('atendimentos.store', $this->chamado), $this->dadosAtendimento())
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('atendimentos', 0);
+    }
+
+    public function test_tecnico_from_another_area_cannot_attend(): void
+    {
+        $this->actingAs($this->outroTecnico)
+            ->get(route('atendimentos.create', $this->chamado))
+            ->assertForbidden();
+
+        $this->actingAs($this->outroTecnico)
+            ->post(route('atendimentos.store', $this->chamado), $this->dadosAtendimento())
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('atendimentos', 0);
+    }
+
+    public function test_tecnico_sees_only_definitions_of_the_chamado_area(): void
+    {
+        DefinicaoProblema::create([
+            'area_id' => $this->outraArea->id,
+            'nome' => 'Definição de outra área',
+        ]);
+
+        $this->actingAs($this->tecnico)
+            ->get(route('atendimentos.create', $this->chamado))
+            ->assertOk()
+            ->assertSee('Registrar atendimento')
+            ->assertSee('Falha de hardware')
+            ->assertDontSee('Definição de outra área');
+    }
+
+    public function test_tecnico_sees_recommended_materials_for_the_asset_type(): void
+    {
+        $tipo = TipoAtivo::create([
+            'area_id' => $this->area->id,
+            'nome' => 'Impressora',
+        ]);
+
+        $this->material->update(['nome' => 'Toner']);
+        $this->material->tiposAtivos()->attach($tipo->id);
+
+        $ativo = Ativo::create([
+            'area_id' => $this->area->id,
+            'tipo_ativo_id' => $tipo->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'descricao' => 'Impressora da recepção',
+        ]);
+
+        $this->chamado->update(['ativo_id' => $ativo->id]);
+
+        $this->actingAs($this->tecnico)
+            ->get(route('atendimentos.create', $this->chamado))
+            ->assertOk()
+            ->assertSee('Toner')
+            ->assertSee('Recomendado')
+            ->assertSee('Os materiais recomendados para')
+            ->assertSee('Impressora');
+    }
+
+    public function test_tecnico_can_register_attendance_and_conclude_the_chamado(): void
+    {
+        $response = $this->actingAs($this->tecnico)
+            ->post(route('atendimentos.store', $this->chamado), [
+                ...$this->dadosAtendimento(),
+                'materiais' => [$this->material->id => 2.5],
+            ]);
+
+        $response->assertRedirect(route('chamados.show', $this->chamado));
+
+        $atendimento = Atendimento::firstOrFail();
+
+        $this->assertDatabaseHas('atendimentos', [
+            'id' => $atendimento->id,
+            'chamado_id' => $this->chamado->id,
+            'tecnico_id' => $this->tecnico->id,
+            'definicao_problema_id' => $this->definicao->id,
+            'descricao_situacao' => 'Computador sem sinal de energia.',
+            'descricao_problema' => 'Fonte queimada, substituída.',
+        ]);
+
+        $this->assertDatabaseHas('atendimento_material', [
+            'atendimento_id' => $atendimento->id,
+            'material_id' => $this->material->id,
+            'quantidade' => 2.5,
+        ]);
+
+        $this->assertDatabaseHas('chamados', [
+            'id' => $this->chamado->id,
+            'status' => 'concluido',
+        ]);
+
+        $this->assertDatabaseHas('chamado_historicos', [
+            'chamado_id' => $this->chamado->id,
+            'user_id' => $this->tecnico->id,
+            'tipo' => 'tecnico',
+            'descricao' => 'Técnico '.$this->tecnico->name.' cadastrado no chamado.',
+        ]);
+    }
+
+    public function test_attendance_ignores_materials_with_zero_quantity(): void
+    {
+        $outroMaterial = Material::create([
+            'nome' => 'Conector RJ45',
+            'unidade_medida' => 'un',
+        ]);
+
+        $this->actingAs($this->tecnico)->post(route('atendimentos.store', $this->chamado), [
+            ...$this->dadosAtendimento(),
+            'materiais' => [
+                $this->material->id => 1,
+                $outroMaterial->id => 0,
+            ],
+        ])->assertRedirect(route('chamados.show', $this->chamado));
+
+        $this->assertDatabaseCount('atendimento_material', 1);
+        $this->assertDatabaseHas('atendimento_material', [
+            'material_id' => $this->material->id,
+        ]);
+        $this->assertDatabaseMissing('atendimento_material', [
+            'material_id' => $outroMaterial->id,
+        ]);
+    }
+
+    public function test_definicao_from_another_area_is_rejected(): void
+    {
+        $definicaoOutraArea = DefinicaoProblema::create([
+            'area_id' => $this->outraArea->id,
+            'nome' => 'Definição de outra área',
+        ]);
+
+        $this->actingAs($this->tecnico)
+            ->from(route('atendimentos.create', $this->chamado))
+            ->post(route('atendimentos.store', $this->chamado), [
+                ...$this->dadosAtendimento(),
+                'definicao_problema_id' => $definicaoOutraArea->id,
+            ])
+            ->assertRedirect(route('atendimentos.create', $this->chamado))
+            ->assertSessionHasErrors('definicao_problema_id');
+
+        $this->assertDatabaseCount('atendimentos', 0);
+    }
+
+    public function test_chamado_with_attendance_cannot_be_attended_again(): void
+    {
+        $this->actingAs($this->tecnico)->post(route('atendimentos.store', $this->chamado), [
+            ...$this->dadosAtendimento(),
+        ])->assertRedirect(route('chamados.show', $this->chamado));
+
+        $this->actingAs($this->tecnico)
+            ->get(route('atendimentos.create', $this->chamado))
+            ->assertRedirect(route('chamados.show', $this->chamado))
+            ->assertSessionHas('error');
+
+        $this->actingAs($this->tecnico)
+            ->post(route('atendimentos.store', $this->chamado), [
+                ...$this->dadosAtendimento(),
+            ])
+            ->assertRedirect(route('chamados.show', $this->chamado))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseCount('atendimentos', 1);
+    }
+
+    public function test_chamado_show_displays_attendance_details(): void
+    {
+        $this->actingAs($this->tecnico)->post(route('atendimentos.store', $this->chamado), [
+            ...$this->dadosAtendimento(),
+            'materiais' => [$this->material->id => 3],
+        ]);
+
+        $this->actingAs($this->solicitante)
+            ->get(route('chamados.show', $this->chamado))
+            ->assertOk()
+            ->assertSee('Atendimento realizado')
+            ->assertSee($this->tecnico->name)
+            ->assertSee('Falha de hardware')
+            ->assertSee('Computador sem sinal de energia.')
+            ->assertSee('Cabo de rede')
+            ->assertSee('Histórico do chamado')
+            ->assertSee('Técnico '.$this->tecnico->name.' cadastrado no chamado.');
+    }
+
+    /**
+     * Dados válidos para registrar um atendimento.
+     *
+     * @return array<string, mixed>
+     */
+    private function dadosAtendimento(): array
+    {
+        return [
+            'definicao_problema_id' => $this->definicao->id,
+            'descricao_situacao' => 'Computador sem sinal de energia.',
+            'descricao_problema' => 'Fonte queimada, substituída.',
+        ];
+    }
+}

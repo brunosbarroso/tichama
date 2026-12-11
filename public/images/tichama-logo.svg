@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="48" viewBox="0 0 196 48" fill="none" role="img" aria-label="Tichama">
+    <rect x="1" y="1" width="46" height="46" rx="13" fill="#073BAB"/>
+    <path d="M13 16.5H35" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+    <path d="M24 16.5V34" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="35" cy="34" r="2.75" fill="#7CC4FF"/>
+    <text x="60" y="33.5" font-family="Instrument Sans, Inter, Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.6" fill="#0B1B3A">Tichama</text>
+</svg>
