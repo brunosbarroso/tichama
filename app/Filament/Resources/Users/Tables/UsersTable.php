@@ -27,7 +27,22 @@ class UsersTable
                 TextColumn::make('email')
                     ->label('E-mail')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('—'),
+                TextColumn::make('celular')
+                    ->label('Celular')
+                    ->searchable()
+                    ->placeholder('—'),
+                TextColumn::make('unidade.nome')
+                    ->label('Unidade')
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('—'),
+                TextColumn::make('setor.nome')
+                    ->label('Setor')
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('—'),
                 TextColumn::make('roles.name')
                     ->label('Papéis')
                     ->badge()

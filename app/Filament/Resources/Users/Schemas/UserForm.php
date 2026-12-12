@@ -2,10 +2,14 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\Setor;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\RawJs;
 
 class UserForm
 {
@@ -26,9 +30,21 @@ class UserForm
                 TextInput::make('email')
                     ->label('E-mail')
                     ->email()
-                    ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->nullable()
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null)
+                    ->helperText('Opcional.'),
+                TextInput::make('celular')
+                    ->label('Celular')
+                    ->tel()
+                    ->mask(RawJs::make("\$input.length > 10 ? '99999999999' : '9999999999'"))
+                    ->maxLength(11)
+                    ->rule('regex:/^\d{10,11}$/')
+                    ->nullable()
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null)
+                    ->placeholder('9999999999')
+                    ->helperText('Somente números, com DDD (10 ou 11 dígitos).'),
                 TextInput::make('password')
                     ->label('Senha')
                     ->password()
@@ -52,6 +68,31 @@ class UserForm
                     ->preload()
                     ->placeholder('Não se aplica')
                     ->helperText('Obrigatório para o papel técnico. O técnico só poderá atender chamados da área selecionada.'),
+                Select::make('unidade_id')
+                    ->label('Unidade')
+                    ->relationship('unidade', 'nome')
+                    ->searchable()
+                    ->preload()
+                    ->live()
+                    ->placeholder('Não se aplica')
+                    ->afterStateUpdated(fn (Set $set) => $set('setor_id', null)),
+                Select::make('setor_id')
+                    ->label('Setor')
+                    ->options(fn (Get $get): array => Setor::query()
+                        ->when(
+                            filled($get('unidade_id')),
+                            fn ($query) => $query->where('unidade_id', $get('unidade_id')),
+                        )
+                        ->orderBy('nome')
+                        ->pluck('nome', 'id')
+                        ->all())
+                    ->searchable()
+                    ->preload()
+                    ->disabled(fn (Get $get): bool => blank($get('unidade_id')))
+                    ->placeholder(fn (Get $get): string => blank($get('unidade_id'))
+                        ? 'Selecione a unidade primeiro'
+                        : 'Selecione o setor')
+                    ->helperText('Os setores são filtrados pela unidade selecionada.'),
                 DateTimePicker::make('email_verified_at')
                     ->label('E-mail verificado em'),
             ]);

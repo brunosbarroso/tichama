@@ -34,4 +34,12 @@ class Unidade extends Model
     {
         return $this->hasMany(Ativo::class);
     }
+
+    /**
+     * Usuários vinculados a esta unidade.
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
 }

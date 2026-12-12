@@ -35,4 +35,12 @@ class Setor extends Model
     {
         return $this->hasMany(Ativo::class);
     }
+
+    /**
+     * Usuários vinculados a este setor.
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
 }

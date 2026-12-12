@@ -142,7 +142,7 @@ Os seeders usam `firstOrCreate`/`updateOrCreate`, então podem ser executados no
 
 No painel ` /admin `:
 
-- **Administração → Usuários**: cadastro, edição, senha, papéis e a **Área do técnico**.
+- **Administração → Usuários**: cadastro, edição, senha, papéis, **Área do técnico**, **Unidade**, **Setor** e **Celular** (10 ou 11 dígitos, somente números). O **e-mail é opcional**.
 - **Filament Shield → Roles**: criação de papéis e marcação das permissões (24 permissões geradas para os recursos/páginas).
 
 O papel `super_admin` tem acesso total via `Gate::before`. Os demais papéis usam as permissões atribuídas. O papel `tecnico` não acessa o painel Filament; ele usa a interface de chamados e a tela de atendimento.

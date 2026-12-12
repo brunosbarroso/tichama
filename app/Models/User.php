@@ -14,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'username', 'email', 'password', 'area_id'])]
+#[Fillable(['name', 'username', 'email', 'celular', 'password', 'area_id', 'unidade_id', 'setor_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -48,6 +48,22 @@ class User extends Authenticatable implements FilamentUser
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
+    }
+
+    /**
+     * Unidade em que o usuário trabalha.
+     */
+    public function unidade(): BelongsTo
+    {
+        return $this->belongsTo(Unidade::class);
+    }
+
+    /**
+     * Setor em que o usuário trabalha.
+     */
+    public function setor(): BelongsTo
+    {
+        return $this->belongsTo(Setor::class);
     }
 
     /**
