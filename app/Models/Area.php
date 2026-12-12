@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Modules\Chamados\Models\Ativo;
+use App\Modules\Chamados\Models\Chamado;
+use App\Modules\Chamados\Models\DefinicaoProblema;
+use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

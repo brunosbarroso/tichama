@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Area;
+use App\Models\Unidade;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -35,10 +36,14 @@ class DatabaseSeeder extends Seeder
                 'email' => 'admin@tichama.local',
                 'password' => 'password',
                 'email_verified_at' => now(),
+                'modulos' => ['chamados', 'checklist'],
             ],
         );
 
         $admin->syncRoles(['super_admin']);
+
+        $hfm = Unidade::where('nome', 'HFM')->first();
+        $pediatria = $hfm?->setores()->where('nome', 'Pediatria')->first();
 
         $usuario = User::updateOrCreate(
             ['username' => 'usuario'],
@@ -47,10 +52,17 @@ class DatabaseSeeder extends Seeder
                 'email' => 'usuario@tichama.local',
                 'password' => 'password',
                 'email_verified_at' => now(),
+                'unidade_id' => $hfm?->id,
+                'setor_id' => $pediatria?->id,
+                'modulos' => ['chamados'],
             ],
         );
 
         $usuario->syncRoles(['usuario']);
+
+        if ($hfm) {
+            $usuario->unidadesVisualizaveis()->sync([$hfm->id]);
+        }
 
         $tecnico = User::updateOrCreate(
             ['username' => 'tecnico'],
@@ -60,6 +72,7 @@ class DatabaseSeeder extends Seeder
                 'password' => 'password',
                 'email_verified_at' => now(),
                 'area_id' => Area::where('slug', 'ti')->value('id'),
+                'modulos' => ['chamados', 'checklist'],
             ],
         );
 

@@ -3,10 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\Area;
-use App\Models\Ativo;
-use App\Models\Material;
 use App\Models\Setor;
 use App\Models\Unidade;
+use App\Modules\Chamados\Models\Ativo;
+use App\Modules\Chamados\Models\Material;
 use Illuminate\Database\Seeder;
 
 class CadastrosSeeder extends Seeder
@@ -114,24 +114,32 @@ class CadastrosSeeder extends Seeder
                 'tipo' => 'Computador',
                 'setor' => 'Pronto Socorro',
                 'descricao' => 'Computador da recepção',
+                'propriedade' => 'proprio',
+                'data_garantia' => '2027-01-31',
             ],
             [
                 'area' => 'ti',
                 'tipo' => 'Impressora',
                 'setor' => 'Pediatria',
                 'descricao' => 'Impressora Brother L3440',
+                'propriedade' => 'alugado',
+                'data_garantia' => '2026-12-31',
             ],
             [
                 'area' => 'ar-condicionado',
                 'tipo' => 'Ar-condicionado',
                 'setor' => 'UTI',
                 'descricao' => 'Ar-condicionado da UTI',
+                'propriedade' => 'proprio',
+                'data_garantia' => '2027-06-30',
             ],
             [
                 'area' => 'manutencao',
                 'tipo' => 'Mobiliário',
                 'setor' => 'Pediatria',
                 'descricao' => 'Cadeira de espera da Pediatria',
+                'propriedade' => 'proprio',
+                'data_garantia' => null,
             ],
         ];
 
@@ -144,13 +152,15 @@ class CadastrosSeeder extends Seeder
                 continue;
             }
 
-            Ativo::firstOrCreate(
+            Ativo::updateOrCreate(
                 ['descricao' => $dados['descricao']],
                 [
                     'area_id' => $area->id,
                     'tipo_ativo_id' => $tipo->id,
                     'unidade_id' => $hfm->id,
                     'setor_id' => $setor->id,
+                    'propriedade' => $dados['propriedade'],
+                    'data_garantia' => $dados['data_garantia'],
                 ],
             );
         }

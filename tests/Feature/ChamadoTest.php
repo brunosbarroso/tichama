@@ -3,12 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Area;
-use App\Models\Chamado;
-use App\Models\DefinicaoProblema;
 use App\Models\Setor;
 use App\Models\Unidade;
 use App\Models\User;
+use App\Modules\Chamados\Models\Chamado;
+use App\Modules\Chamados\Models\DefinicaoProblema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ChamadoTest extends TestCase
@@ -201,5 +202,280 @@ class ChamadoTest extends TestCase
             ->assertSee('Falha de hardware')
             ->assertSee('Histórico do chamado')
             ->assertSee('Chamado aberto por '.$this->user->name.'.');
+    }
+
+    public function test_usuario_role_can_open_chamado_for_own_unidade_and_setor(): void
+    {
+        $usuario = $this->criarUsuarioComPapel('usuario');
+
+        $this->actingAs($usuario)
+            ->post(route('chamados.store'), [
+                'area_id' => $this->area->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Chamado do meu setor',
+                'descricao' => 'Abrindo chamado para a minha unidade.',
+                'prioridade' => 'media',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('chamados', [
+            'user_id' => $usuario->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+        ]);
+    }
+
+    public function test_usuario_role_cannot_open_chamado_for_another_unidade(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+
+        $response = $this->actingAs($usuario)
+            ->from(route('chamados.create'))
+            ->post(route('chamados.store'), [
+                'area_id' => $this->area->id,
+                'unidade_id' => $outraUnidade->id,
+                'setor_id' => $outroSetor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Unidade indevida',
+                'descricao' => 'Não deveria ser aceito.',
+                'prioridade' => 'media',
+            ]);
+
+        $response->assertRedirect(route('chamados.create'));
+        $response->assertSessionHasErrors('unidade_id');
+
+        $this->assertDatabaseCount('chamados', 0);
+    }
+
+    public function test_usuario_role_cannot_open_chamado_for_another_setor_of_the_same_unidade(): void
+    {
+        $outroSetor = $this->unidade->setores()->create(['nome' => 'UTI']);
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+
+        $response = $this->actingAs($usuario)
+            ->from(route('chamados.create'))
+            ->post(route('chamados.store'), [
+                'area_id' => $this->area->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $outroSetor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Setor indevido',
+                'descricao' => 'Não deveria ser aceito.',
+                'prioridade' => 'media',
+            ]);
+
+        $response->assertRedirect(route('chamados.create'));
+        $response->assertSessionHasErrors('setor_id');
+
+        $this->assertDatabaseCount('chamados', 0);
+    }
+
+    public function test_tecnico_can_open_chamado_for_any_unidade_and_setor(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+
+        $tecnico = $this->criarUsuarioComPapel('tecnico');
+
+        $this->actingAs($tecnico)
+            ->post(route('chamados.store'), [
+                'area_id' => $this->area->id,
+                'unidade_id' => $outraUnidade->id,
+                'setor_id' => $outroSetor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Chamado em outra unidade',
+                'descricao' => 'Técnico pode abrir para qualquer unidade.',
+                'prioridade' => 'media',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('chamados', [
+            'user_id' => $tecnico->id,
+            'unidade_id' => $outraUnidade->id,
+            'setor_id' => $outroSetor->id,
+        ]);
+    }
+
+    public function test_admin_can_open_chamado_for_any_unidade_and_setor(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+
+        $admin = $this->criarUsuarioComPapel('admin');
+
+        $this->actingAs($admin)
+            ->post(route('chamados.store'), [
+                'area_id' => $this->area->id,
+                'unidade_id' => $outraUnidade->id,
+                'setor_id' => $outroSetor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Chamado administrativo',
+                'descricao' => 'Admin pode abrir para qualquer unidade.',
+                'prioridade' => 'media',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('chamados', [
+            'user_id' => $admin->id,
+            'unidade_id' => $outraUnidade->id,
+            'setor_id' => $outroSetor->id,
+        ]);
+    }
+
+    public function test_create_page_prefills_and_limits_unidade_and_setor_for_usuario_role(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outraUnidade->setores()->create(['nome' => 'Recepção']);
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.create'))
+            ->assertOk()
+            ->assertSee('value="'.$this->unidade->id.'" selected', false)
+            ->assertSee('value="'.$this->setor->id.'" selected', false)
+            ->assertSee('Definida pelo seu cadastro de usuário.')
+            ->assertSee('Definido pelo seu cadastro de usuário.')
+            ->assertDontSee('Filial');
+    }
+
+    public function test_create_page_prefills_own_local_but_lists_all_unidades_for_tecnico(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+
+        $tecnico = $this->criarUsuarioComPapel('tecnico');
+
+        $this->actingAs($tecnico)
+            ->get(route('chamados.create'))
+            ->assertOk()
+            ->assertSee('value="'.$this->unidade->id.'" selected', false)
+            ->assertSee('value="'.$this->setor->id.'" selected', false)
+            ->assertSee('Filial');
+    }
+
+    public function test_usuario_role_sees_only_chamados_from_marked_unidades(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+        $outroUsuario = User::factory()->create();
+
+        $chamadoVisivel = $this->criarChamado($outroUsuario, $outraUnidade, $outroSetor, 'Chamado da filial');
+        $chamadoOculto = $this->criarChamado($this->user, $this->unidade, $this->setor, 'Chamado do HFM');
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+        $usuario->unidadesVisualizaveis()->sync([$outraUnidade->id]);
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.index'))
+            ->assertOk()
+            ->assertSee('Chamado da filial')
+            ->assertDontSee('Chamado do HFM');
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.show', $chamadoVisivel))
+            ->assertOk();
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.show', $chamadoOculto))
+            ->assertForbidden();
+    }
+
+    public function test_usuario_role_without_marked_unidades_sees_only_own_unidade(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+        $outroUsuario = User::factory()->create();
+
+        $chamadoProprio = $this->criarChamado($this->user, $this->unidade, $this->setor, 'Chamado do HFM');
+        $chamadoOutraUnidade = $this->criarChamado($outroUsuario, $outraUnidade, $outroSetor, 'Chamado da filial');
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.index'))
+            ->assertOk()
+            ->assertSee('Chamado do HFM')
+            ->assertDontSee('Chamado da filial');
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.show', $chamadoProprio))
+            ->assertOk();
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.show', $chamadoOutraUnidade))
+            ->assertForbidden();
+    }
+
+    public function test_usuario_role_always_sees_own_chamado(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+        $usuario->unidadesVisualizaveis()->sync([$outraUnidade->id]);
+
+        $chamado = $this->criarChamado($usuario, $this->unidade, $this->setor, 'Chamado próprio');
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.index'))
+            ->assertOk()
+            ->assertSee('Chamado próprio');
+
+        $this->actingAs($usuario)
+            ->get(route('chamados.show', $chamado))
+            ->assertOk();
+    }
+
+    public function test_tecnico_sees_chamados_from_all_unidades(): void
+    {
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+        $outroUsuario = User::factory()->create();
+
+        $chamado = $this->criarChamado($outroUsuario, $outraUnidade, $outroSetor, 'Chamado da filial');
+
+        $tecnico = $this->criarUsuarioComPapel('tecnico');
+
+        $this->actingAs($tecnico)
+            ->get(route('chamados.index'))
+            ->assertOk()
+            ->assertSee('Chamado da filial');
+
+        $this->actingAs($tecnico)
+            ->get(route('chamados.show', $chamado))
+            ->assertOk();
+    }
+
+    private function criarChamado(User $solicitante, Unidade $unidade, Setor $setor, string $titulo): Chamado
+    {
+        return $solicitante->chamados()->create([
+            'area_id' => $this->area->id,
+            'unidade_id' => $unidade->id,
+            'setor_id' => $setor->id,
+            'definicao_problema_id' => $this->definicao->id,
+            'titulo' => $titulo,
+            'descricao' => 'Descrição de '.$titulo.'.',
+            'prioridade' => 'media',
+            'status' => 'aberto',
+        ]);
+    }
+
+    private function criarUsuarioComPapel(string $papel): User
+    {
+        Role::findOrCreate($papel, 'web');
+
+        $user = User::factory()->create([
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+        ]);
+
+        $user->assignRole($papel);
+
+        return $user;
     }
 }

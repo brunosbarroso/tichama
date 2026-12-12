@@ -29,31 +29,61 @@
     </section>
 
     <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-light text-brand">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 0 1 0 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 0 1 0-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375Z" />
-                </svg>
-            </span>
-            <h2 class="mt-4 text-lg font-semibold text-slate-900">Chamados</h2>
-            <p class="mt-1 text-sm leading-6 text-slate-500">
-                Abra uma solicitação para TI, Ar Condicionado ou Manutenção e acompanhe o andamento.
-            </p>
-            <div class="mt-4 flex flex-wrap items-center gap-2">
-                <a
-                    href="{{ route('chamados.create') }}"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
-                >
-                    Abrir chamado
-                </a>
-                <a
-                    href="{{ route('chamados.index') }}"
-                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                >
-                    Ver todos
-                </a>
+        @if (array_key_exists('chamados', $modulosDisponiveis ?? config('modules', [])))
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-light text-brand">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 0 1 0 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 0 1 0-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375Z" />
+                    </svg>
+                </span>
+                <h2 class="mt-4 text-lg font-semibold text-slate-900">Chamados</h2>
+                <p class="mt-1 text-sm leading-6 text-slate-500">
+                    Abra uma solicitação para TI, Ar Condicionado ou Manutenção e acompanhe o andamento.
+                </p>
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <a
+                        href="{{ route('chamados.create') }}"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
+                    >
+                        Abrir chamado
+                    </a>
+                    <a
+                        href="{{ route('chamados.index') }}"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                        Ver todos
+                    </a>
+                </div>
             </div>
-        </div>
+        @endif
+
+        @if (array_key_exists('checklist', $modulosDisponiveis ?? config('modules', [])))
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-light text-brand">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2.25-12H6.75A2.25 2.25 0 0 0 4.5 6.25v11.5A2.25 2.25 0 0 0 6.75 20h10.5a2.25 2.25 0 0 0 2.25-2.25V6.25A2.25 2.25 0 0 0 17.25 4Z" />
+                    </svg>
+                </span>
+                <h2 class="mt-4 text-lg font-semibold text-slate-900">Checklists</h2>
+                <p class="mt-1 text-sm leading-6 text-slate-500">
+                    Monte listas de verificação e acompanhe inspeções e rotinas de serviço.
+                </p>
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <a
+                        href="{{ route('checklists.create') }}"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
+                    >
+                        Novo checklist
+                    </a>
+                    <a
+                        href="{{ route('checklists.index') }}"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                        Ver todos
+                    </a>
+                </div>
+            </div>
+        @endif
 
         @if (auth()->user()->hasAnyRole(['super_admin', 'admin', 'panel_user']))
             <a

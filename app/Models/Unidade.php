@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Modules\Chamados\Models\Ativo;
+use App\Modules\Chamados\Models\Chamado;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['nome'])]
@@ -41,5 +44,13 @@ class Unidade extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * Usuários que podem visualizar chamados desta unidade.
+     */
+    public function usuariosVisualizadores(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)->withTimestamps();
     }
 }

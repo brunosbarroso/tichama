@@ -18,6 +18,12 @@
         $navLink = 'shrink-0 rounded-lg px-3 py-2 text-sm transition';
         $navActive = 'bg-brand-light font-semibold text-brand';
         $navIdle = 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+        $dropdownLink = 'flex items-center px-4 py-2 text-sm transition';
+        $dropdownActive = 'bg-brand-light font-semibold text-brand';
+        $dropdownIdle = 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900';
+        $cadastrosAtivo = request()->routeIs('definicoes.*', 'unidades.*', 'setores.*');
+        $modulos = $modulosDisponiveis ?? config('modules', []);
+        $moduloSelecionado = $moduloAtivo ?? array_key_first($modulos);
     @endphp
 
     <div class="min-h-screen">
@@ -27,31 +33,71 @@
                     <img src="{{ asset('images/tichama-logo.svg') }}" alt="Tichama" class="h-10 w-auto">
                 </a>
 
-                <nav class="order-3 flex w-full items-center gap-1 overflow-x-auto sm:order-2 sm:w-auto" aria-label="Navegação principal">
+                <nav class="order-3 flex w-full flex-wrap items-center gap-1 sm:order-2 sm:w-auto" aria-label="Navegação principal">
                     <a href="{{ route('dashboard') }}" class="{{ $navLink }} {{ request()->routeIs('dashboard') ? $navActive : $navIdle }}">
                         Painel
                     </a>
-                    <a href="{{ route('chamados.index') }}" class="{{ $navLink }} {{ request()->routeIs('chamados.*') ? $navActive : $navIdle }}">
-                        Chamados
-                    </a>
-                    <a href="{{ route('ativos.index') }}" class="{{ $navLink }} {{ request()->routeIs('ativos.*', 'tipos-ativos.*') ? $navActive : $navIdle }}">
-                        Ativos
-                    </a>
-                    <a href="{{ route('materiais.index') }}" class="{{ $navLink }} {{ request()->routeIs('materiais.*') ? $navActive : $navIdle }}">
-                        Materiais
-                    </a>
-                    <a href="{{ route('unidades.index') }}" class="{{ $navLink }} {{ request()->routeIs('unidades.*') ? $navActive : $navIdle }}">
-                        Unidades
-                    </a>
-                    <a href="{{ route('setores.index') }}" class="{{ $navLink }} {{ request()->routeIs('setores.*') ? $navActive : $navIdle }}">
-                        Setores
-                    </a>
-                    <a href="{{ route('definicoes.index') }}" class="{{ $navLink }} {{ request()->routeIs('definicoes.*') ? $navActive : $navIdle }}">
-                        Definições
-                    </a>
+
+                    @if (array_key_exists('chamados', $modulos))
+                        <a href="{{ route('chamados.index') }}" class="{{ $navLink }} {{ request()->routeIs('chamados.*', 'atendimentos.*') ? $navActive : $navIdle }}">
+                            Chamados
+                        </a>
+                        <a href="{{ route('ativos.index') }}" class="{{ $navLink }} {{ request()->routeIs('ativos.*', 'tipos-ativos.*') ? $navActive : $navIdle }}">
+                            Ativos
+                        </a>
+                        <a href="{{ route('materiais.index') }}" class="{{ $navLink }} {{ request()->routeIs('materiais.*') ? $navActive : $navIdle }}">
+                            Materiais
+                        </a>
+                    @endif
+
+                    @if (array_key_exists('checklist', $modulos))
+                        <a href="{{ route('checklists.index') }}" class="{{ $navLink }} {{ request()->routeIs('checklists.*') ? $navActive : $navIdle }}">
+                            Checklists
+                        </a>
+                    @endif
+
+                    <details class="group relative shrink-0" data-dropdown>
+                        <summary class="{{ $navLink }} {{ $cadastrosAtivo ? $navActive : $navIdle }} flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+                            Cadastros
+                            <svg class="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                            </svg>
+                        </summary>
+
+                        <div class="absolute right-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10 sm:left-0 sm:right-auto">
+                            @if (array_key_exists('chamados', $modulos))
+                                <a href="{{ route('definicoes.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('definicoes.*') ? $dropdownActive : $dropdownIdle }}">
+                                    Definições
+                                </a>
+                            @endif
+                            <a href="{{ route('unidades.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('unidades.*') ? $dropdownActive : $dropdownIdle }}">
+                                Unidades
+                            </a>
+                            <a href="{{ route('setores.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('setores.*') ? $dropdownActive : $dropdownIdle }}">
+                                Setores
+                            </a>
+                        </div>
+                    </details>
                 </nav>
 
                 <div class="order-2 ml-auto flex items-center gap-3 sm:order-3">
+                    @if (count($modulos) > 1)
+                        <form method="POST" action="{{ route('modulos.ativar') }}">
+                            @csrf
+                            <label for="modulo-selecionado" class="sr-only">Módulo</label>
+                            <select
+                                id="modulo-selecionado"
+                                name="modulo"
+                                onchange="this.form.submit()"
+                                class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 shadow-sm outline-none transition hover:border-slate-300 focus:border-brand focus:ring-4 focus:ring-brand/10"
+                            >
+                                @foreach ($modulos as $chave => $modulo)
+                                    <option value="{{ $chave }}" @selected($moduloSelecionado === $chave)>{{ $modulo['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </form>
+                    @endif
+
                     <img src="{{ asset('images/hfm-logo.jpg') }}" alt="HFM" class="hidden h-9 w-auto rounded-md ring-1 ring-slate-900/5 sm:block">
 
                     <form method="POST" action="{{ route('logout') }}">
@@ -92,6 +138,26 @@
             @yield('content')
         </main>
     </div>
+
+    <script>
+        document.addEventListener('click', (event) => {
+            document.querySelectorAll('details[data-dropdown][open]').forEach((dropdown) => {
+                if (!dropdown.contains(event.target)) {
+                    dropdown.removeAttribute('open');
+                }
+            });
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') {
+                return;
+            }
+
+            document.querySelectorAll('details[data-dropdown][open]').forEach((dropdown) => {
+                dropdown.removeAttribute('open');
+            });
+        });
+    </script>
 
     @stack('scripts')
 </body>

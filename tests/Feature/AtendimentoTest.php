@@ -3,15 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\Area;
-use App\Models\Atendimento;
-use App\Models\Ativo;
-use App\Models\Chamado;
-use App\Models\DefinicaoProblema;
-use App\Models\Material;
 use App\Models\Setor;
-use App\Models\TipoAtivo;
 use App\Models\Unidade;
 use App\Models\User;
+use App\Modules\Chamados\Models\Atendimento;
+use App\Modules\Chamados\Models\Ativo;
+use App\Modules\Chamados\Models\Chamado;
+use App\Modules\Chamados\Models\DefinicaoProblema;
+use App\Modules\Chamados\Models\Material;
+use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;

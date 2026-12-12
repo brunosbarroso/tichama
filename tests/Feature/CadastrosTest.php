@@ -3,13 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Area;
-use App\Models\Ativo;
-use App\Models\DefinicaoProblema;
-use App\Models\Material;
 use App\Models\Setor;
-use App\Models\TipoAtivo;
 use App\Models\Unidade;
 use App\Models\User;
+use App\Modules\Chamados\Models\Ativo;
+use App\Modules\Chamados\Models\DefinicaoProblema;
+use App\Modules\Chamados\Models\Material;
+use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -121,6 +121,8 @@ class CadastrosTest extends TestCase
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'descricao' => 'Computador da recepção',
+            'propriedade' => 'proprio',
+            'data_garantia' => '2027-01-31',
         ])->assertRedirect(route('ativos.index'));
 
         $ativo = Ativo::firstOrFail();
@@ -132,6 +134,8 @@ class CadastrosTest extends TestCase
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'descricao' => 'Computador da recepção',
+            'propriedade' => 'proprio',
+            'data_garantia' => '2027-01-31 00:00:00',
         ]);
 
         $this->actingAs($this->user)->put(route('ativos.update', $ativo), [
@@ -140,11 +144,15 @@ class CadastrosTest extends TestCase
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'descricao' => 'Computador da portaria',
+            'propriedade' => 'alugado',
+            'data_garantia' => '2026-06-30',
         ])->assertRedirect(route('ativos.index'));
 
         $this->assertDatabaseHas('ativos', [
             'id' => $ativo->id,
             'descricao' => 'Computador da portaria',
+            'propriedade' => 'alugado',
+            'data_garantia' => '2026-06-30 00:00:00',
         ]);
 
         $this->actingAs($this->user)
@@ -168,6 +176,7 @@ class CadastrosTest extends TestCase
                 'unidade_id' => $this->unidade->id,
                 'setor_id' => $outroSetor->id,
                 'descricao' => 'Ativo inválido',
+                'propriedade' => 'proprio',
             ])
             ->assertRedirect(route('ativos.create'))
             ->assertSessionHasErrors('setor_id');
@@ -191,11 +200,76 @@ class CadastrosTest extends TestCase
                 'unidade_id' => $this->unidade->id,
                 'setor_id' => $this->setor->id,
                 'descricao' => 'Ativo com tipo de outra área',
+                'propriedade' => 'proprio',
             ])
             ->assertRedirect(route('ativos.create'))
             ->assertSessionHasErrors('tipo_ativo_id');
 
         $this->assertDatabaseCount('ativos', 0);
+    }
+
+    public function test_ativo_propriedade_is_required_and_must_be_valid(): void
+    {
+        $tipo = $this->criarTipo(['nome' => 'Computador']);
+
+        $this->actingAs($this->user)
+            ->from(route('ativos.create'))
+            ->post(route('ativos.store'), [
+                'area_id' => $this->area->id,
+                'tipo_ativo_id' => $tipo->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'descricao' => 'Ativo sem propriedade',
+            ])
+            ->assertRedirect(route('ativos.create'))
+            ->assertSessionHasErrors('propriedade');
+
+        $this->actingAs($this->user)
+            ->from(route('ativos.create'))
+            ->post(route('ativos.store'), [
+                'area_id' => $this->area->id,
+                'tipo_ativo_id' => $tipo->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'descricao' => 'Ativo com propriedade inválida',
+                'propriedade' => 'emprestado',
+            ])
+            ->assertRedirect(route('ativos.create'))
+            ->assertSessionHasErrors('propriedade');
+
+        $this->assertDatabaseCount('ativos', 0);
+    }
+
+    public function test_ativo_data_garantia_is_optional_but_must_be_a_valid_date(): void
+    {
+        $tipo = $this->criarTipo(['nome' => 'Computador']);
+
+        $this->actingAs($this->user)->post(route('ativos.store'), [
+            'area_id' => $this->area->id,
+            'tipo_ativo_id' => $tipo->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'descricao' => 'Ativo sem garantia',
+            'propriedade' => 'proprio',
+        ])->assertRedirect(route('ativos.index'));
+
+        $this->assertNull(Ativo::firstOrFail()->data_garantia);
+
+        $this->actingAs($this->user)
+            ->from(route('ativos.create'))
+            ->post(route('ativos.store'), [
+                'area_id' => $this->area->id,
+                'tipo_ativo_id' => $tipo->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'descricao' => 'Ativo com garantia inválida',
+                'propriedade' => 'proprio',
+                'data_garantia' => 'data-invalida',
+            ])
+            ->assertRedirect(route('ativos.create'))
+            ->assertSessionHasErrors('data_garantia');
+
+        $this->assertDatabaseCount('ativos', 1);
     }
 
     public function test_setor_with_ativos_cannot_be_deleted(): void
@@ -494,6 +568,7 @@ class CadastrosTest extends TestCase
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'descricao' => 'Ativo de teste',
+            'propriedade' => 'proprio',
             ...$atributos,
         ]);
     }

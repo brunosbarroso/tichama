@@ -1,6 +1,6 @@
 # Tichama
 
-Sistema Laravel com autenticação por **nome de usuário e senha**, painel administrativo, controle de acesso baseado em papéis e permissões e registro de **chamados** de TI, Ar Condicionado e Manutenção, com cadastro de ativos, materiais e atendimento por técnicos vinculados à área do chamado.
+Sistema Laravel em **monólito modular** com autenticação por **nome de usuário e senha**, painel administrativo, controle de acesso baseado em papéis e permissões, registro de **chamados** de TI, Ar Condicionado e Manutenção (com ativos, materiais e atendimento por técnicos) e **checklists** de inspeção e acompanhamento.
 
 ## Stack
 
@@ -15,6 +15,34 @@ Sistema Laravel com autenticação por **nome de usuário e senha**, painel admi
 - Azul principal: **#073BAB** (extraído da marca HFM)
 - Logo do projeto: `public/images/tichama-logo.svg`
 - Logo HFM: `public/images/hfm-logo.jpg`
+
+## Arquitetura modular
+
+O sistema é um monólito modular nativo, sem pacote externo de módulos. Cada domínio fica em `app/Modules` e usa o autoload PSR-4 `App\` já existente:
+
+- `app/Modules/Chamados` — chamados, históricos, atendimentos, ativos, tipos de ativo, materiais e definições de problema;
+- `app/Modules/Checklist` — checklists, itens de verificação e vínculo com chamados.
+
+Cada módulo possui seu próprio `ServiceProvider`, que registra as rotas (`routes.php`) e o namespace das views (`chamados::...` e `checklist::...`). As rotas são carregadas com os middlewares `web`, `auth` e `modulo:<chave>`.
+
+Permanecem **centralizados** em `app/`, `resources/views/` e `database/migrations/`:
+
+- autenticação, usuários, papéis e permissões;
+- estrutura organizacional (`Area`, `Unidade`, `Setor`) e seus CRUDs;
+- layout, login, dashboard e seletor de módulos;
+- painel Filament;
+- migrations e seeders.
+
+### Acesso e troca de módulo
+
+Os módulos disponíveis são definidos em `config/modules.php` (rótulo, descrição, rota inicial, papéis autorizados e prefixos de rota). O middleware `DefinirModuloAtivo` compartilha os módulos permitidos com as views e mantém o módulo ativo na sessão; `EnsureModuloAccess` bloqueia o acesso a rotas de módulos não permitidos.
+
+O cadastro de usuário no painel administrativo possui o campo **Módulos permitidos**. Quando preenchido, ele define exatamente os módulos que o usuário pode abrir e prevalece sobre os papéis. Quando fica em branco, o acesso é calculado pelos papéis do usuário conforme a tabela de acesso aos módulos.
+
+- **Usuários sem nenhum papel e sem módulos explícitos** recebem acesso a todos os módulos (comportamento de instalações recém-criadas).
+- Se o usuário tem acesso a **um único módulo**, o login redireciona direto para ele, sem tela de seleção e sem seletor de módulo no topo.
+- Se tem acesso a **mais de um**, o login abre a tela `/modulos` para escolher qual abrir.
+- Depois do login, o **seletor no topo das telas** permite trocar de módulo a qualquer momento quando há mais de um módulo disponível.
 
 ## Como recriar em um novo ambiente Docker (do zero)
 
@@ -64,19 +92,21 @@ Acesse: <http://localhost>
 
 ## Acesso inicial
 
-| Usuário   | Senha      | Papel         | Área | Acesso ao painel |
-|-----------|------------|---------------|------|------------------|
-| `admin`   | `password` | `super_admin` | —    | Sim              |
-| `usuario` | `password` | `usuario`     | —    | Não              |
-| `tecnico` | `password` | `tecnico`     | TI   | Não              |
+| Usuário   | Senha      | Papel         | Área | Acesso ao painel | Módulos              |
+|-----------|------------|---------------|------|------------------|----------------------|
+| `admin`   | `password` | `super_admin` | —    | Sim              | Chamados + Checklists |
+| `usuario` | `password` | `usuario`     | —    | Não              | Chamados             |
+| `tecnico` | `password` | `tecnico`     | TI   | Não              | Chamados + Checklists |
 
 > Troque a senha do `admin` no primeiro acesso real.
 
 ## Rotas
 
-- `GET /` — página de login (redireciona para o painel se já autenticado)
+- `GET /` — página de login (redireciona para o módulo/seleção se já autenticado)
 - `POST /login` — autentica por usuário e senha
 - `GET /dashboard` — painel do usuário autenticado
+- `GET /modulos` — tela de escolha de módulo
+- `POST /modulos` — ativa o módulo escolhido
 - `POST /logout` — encerra a sessão
 - `GET /admin` — painel Filament (somente papéis autorizados)
 
@@ -94,11 +124,46 @@ Acesse: <http://localhost>
 - `GET /areas/{area}/definicoes` — JSON com as definições de problema da área (select de tipo no chamado)
 - `unidades`, `setores`, `ativos`, `tipos-ativos`, `materiais` e `definicoes` — CRUD completo (sem a rota `show`)
 
-Os setores são filhos da unidade e o nome é único dentro de cada unidade. A exclusão de unidades/setores é bloqueada quando existem chamados, ativos ou setores vinculados.
+### Rotas de checklists
+
+- `GET /checklists` — lista os checklists com filtros de busca, unidade e status
+- `GET /checklists/novo` — formulário de criação com itens de verificação
+- `POST /checklists` — registra o checklist e seus itens
+- `GET /checklists/{checklist}` — detalhes, progresso, itens e chamados vinculados
+- `GET /checklists/{checklist}/editar` — edição dos dados gerais e do status
+- `PUT /checklists/{checklist}` — atualiza os dados gerais
+- `DELETE /checklists/{checklist}` — remove o checklist e seus itens
+- `POST /checklists/{checklist}/itens` — adiciona um item
+- `PATCH /checklists/{checklist}/itens/{item}` — conclui/reabre ou edita um item
+- `DELETE /checklists/{checklist}/itens/{item}` — remove um item
+- `POST /checklists/{checklist}/chamados` — vincula um chamado existente
+- `DELETE /checklists/{checklist}/chamados/{chamado}` — desvincula um chamado
+- `POST /checklists/{checklist}/gerar-chamado` — gera um chamado a partir do checklist
+- `POST /chamados/{chamado}/checklist` — gera um checklist a partir do chamado
+
+Os setores são filhos da unidade e o nome é único dentro de cada unidade. A exclusão de unidades/setores é bloqueada quando existem chamados, ativos, checklists ou setores vinculados.
 
 ### Abertura de chamados e histórico
 
 Na abertura do chamado o solicitante escolhe a **área**, a **unidade/setor**, o **tipo do problema** e, opcionalmente, o **ativo**. O campo **Tipo do problema** é um select carregado a partir das **definições de problema** cadastradas para a área escolhida; a validação recusa definições de outra área.
+
+**Permissões por perfil na abertura:**
+
+- **usuário**: só pode abrir chamados para a **unidade** e o **setor** vinculados ao seu cadastro. Esses campos aparecem pré-selecionados e bloqueados.
+- **técnico**, **admin** e **super_admin**: podem abrir chamados para **qualquer unidade e setor**; os campos vêm pré-selecionados com os dados do cadastro do usuário, mas podem ser alterados.
+
+As validações do servidor recusam unidade/setor diferentes dos permitidos, mesmo que o formulário seja manipulado.
+
+### Visibilidade de chamados por unidade
+
+No cadastro de usuário é possível marcar, em **Unidades que pode visualizar**, quais unidades o usuário enxerga na lista e no detalhe dos chamados.
+
+- A regra vale para o papel **usuário**. **Técnico**, **admin** e **super_admin** continuam visualizando chamados de todas as unidades.
+- Sem nenhuma unidade marcada, o usuário vê apenas os chamados da **própria unidade** (a do campo **Unidade** do cadastro).
+- O usuário sempre consegue visualizar os **chamados que ele mesmo abriu**, mesmo que a unidade não esteja marcada.
+- Chamados de unidades não permitidas retornam **403** ao tentar abrir o detalhe diretamente pela URL.
+
+O vínculo é armazenado na tabela `unidade_user`.
 
 Cada chamado mantém um **histórico** (`chamado_historicos`) com registros vinculados ao chamado:
 
@@ -110,6 +175,8 @@ O histórico é exibido em linha do tempo na tela de detalhes do chamado.
 ### Ativos e locais
 
 Cada ativo pertence a uma **área**, possui um **tipo de ativo** e está instalado em uma **unidade/setor**. Os tipos de ativo também são vinculados a uma área e o nome é único dentro dela. No cadastro de ativo, a lista de tipos é carregada conforme a área selecionada; no formulário de chamado, a lista de ativos também é carregada conforme a área. As validações recusam tipos e ativos de outra área. O vínculo do chamado com o ativo é opcional.
+
+O cadastro de ativo também registra a **propriedade** (obrigatória, em rádio: **Próprio** ou **Alugado**) e a **data da garantia** (opcional). A listagem mostra a propriedade em destaque e a data da garantia no formato `dd/mm/aaaa`.
 
 ### Materiais
 
@@ -126,14 +193,34 @@ O perfil `tecnico` é vinculado a uma área pelo campo **Área do técnico** no 
 
 Ao salvar, o chamado passa para o status **Concluído**, o atendimento fica registrado no chamado e os materiais são gravados em `atendimento_material`. Cada chamado aceita apenas um atendimento.
 
+## Checklists
+
+Checklists são listas de verificação vinculadas a uma **área**, **unidade** e **setor**. Cada checklist possui:
+
+- título e descrição opcional;
+- status: **Aberto**, **Em andamento**, **Concluído** ou **Cancelado**;
+- um ou mais itens de verificação, com ordem e estado de conclusão.
+
+A tela de detalhes exibe o percentual de conclusão e permite concluir/reabrir, adicionar e remover itens. A listagem pode ser filtrada por texto, unidade e status.
+
+### Vínculo com chamados
+
+Chamados e checklists se relacionam muitos-para-muitos pela tabela `chamado_checklist`:
+
+- o detalhe de um chamado permite **gerar um checklist** com os dados do chamado e um item inicial;
+- o detalhe de um checklist permite **gerar um chamado** contendo os itens do checklist na descrição e registrando o histórico de abertura;
+- um checklist pode ser vinculado/desvinculado de chamados existentes da **mesma unidade**;
+- o detalhe do chamado lista todos os checklists vinculados.
+
 ## Dados iniciais
 
 O `DatabaseSeeder` cadastra as áreas **TI**, **Ar Condicionado** e **Manutenção**, a unidade **HFM** e os setores **Pronto Socorro**, **Pediatria** e **UTI**. O `CadastrosSeeder` complementa com:
 
 - tipos de ativo específicos por área (computador, impressora, ar-condicionado, mobiliário etc.);
-- ativos de demonstração vinculados às áreas e setores da HFM, incluindo a **Impressora Brother L3440** no setor **Pediatria** (área TI);
+- ativos de demonstração vinculados às áreas e setores da HFM, incluindo a **Impressora Brother L3440** no setor **Pediatria** (área TI), com propriedade e data de garantia preenchidas;
 - materiais de manutenção (cabo de rede, toner, filtro, gás refrigerante etc.), com o **Toner** vinculado ao tipo de ativo **Impressora** da área **TI**;
 - definições de problema específicas por área;
+- usuário `usuario`, papel `usuario`, vinculado à unidade **HFM** e ao setor **Pediatria**, com a unidade **HFM** marcada para visualização;
 - usuário `tecnico`, papel `tecnico` e vínculo com a área **TI**.
 
 Os seeders usam `firstOrCreate`/`updateOrCreate`, então podem ser executados novamente sem duplicar dados.
@@ -142,10 +229,23 @@ Os seeders usam `firstOrCreate`/`updateOrCreate`, então podem ser executados no
 
 No painel ` /admin `:
 
-- **Administração → Usuários**: cadastro, edição, senha, papéis, **Área do técnico**, **Unidade**, **Setor** e **Celular** (10 ou 11 dígitos, somente números). O **e-mail é opcional**.
+- **Administração → Usuários**: cadastro, edição, senha, papéis, **Módulos permitidos**, **Área do técnico**, **Unidade**, **Setor**, **Celular** (10 ou 11 dígitos, somente números) e **Unidades que pode visualizar**. O **e-mail é opcional**.
 - **Filament Shield → Roles**: criação de papéis e marcação das permissões (24 permissões geradas para os recursos/páginas).
 
-O papel `super_admin` tem acesso total via `Gate::before`. Os demais papéis usam as permissões atribuídas. O papel `tecnico` não acessa o painel Filament; ele usa a interface de chamados e a tela de atendimento.
+### Acesso aos módulos
+
+| Papel | Chamados | Checklists |
+|-------|----------|------------|
+| `super_admin` | Sim | Sim |
+| `admin` | Sim | Sim |
+| `panel_user` | Sim | Sim |
+| `tecnico` | Sim | Sim |
+| `usuario` | Sim | Não |
+| sem papel | Sim | Sim |
+
+Os papéis autorizados por módulo ficam em `config/modules.php` e servem de padrão quando o campo **Módulos permitidos** do usuário está vazio. Quando o campo está preenchido, ele prevalece sobre a tabela acima.
+
+O papel `super_admin` tem acesso total via `Gate::before`. Os demais papéis usam as permissões atribuídas. O papel `tecnico` não acessa o painel Filament; ele usa a interface de chamados, a tela de atendimento e os checklists.
 
 Para regenerar permissões e políticas após criar novos recursos no Filament:
 

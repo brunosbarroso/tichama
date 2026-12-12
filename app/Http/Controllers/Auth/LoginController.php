@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,10 +15,10 @@ class LoginController extends Controller
     /**
      * Exibe a página inicial de login.
      */
-    public function create(): View|RedirectResponse
+    public function create(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->to($this->destinoInicial($request->user()));
         }
 
         return view('auth.login');
@@ -41,7 +42,27 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended($this->destinoInicial($request->user()));
+    }
+
+    /**
+     * Define a primeira tela exibida após o login.
+     */
+    private function destinoInicial(User $user): string
+    {
+        $modulos = $user->modulosPermitidos();
+
+        if ($modulos === []) {
+            return route('dashboard');
+        }
+
+        if (count($modulos) === 1) {
+            $chave = array_key_first($modulos);
+
+            return route($modulos[$chave]['home']);
+        }
+
+        return route('modulos.selecionar');
     }
 
     /**

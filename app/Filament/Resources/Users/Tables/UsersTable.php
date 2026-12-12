@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Models\User;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -43,10 +44,24 @@ class UsersTable
                     ->badge()
                     ->color('gray')
                     ->placeholder('—'),
+                TextColumn::make('unidadesVisualizaveis.nome')
+                    ->label('Unidades visíveis')
+                    ->badge()
+                    ->color('info')
+                    ->separator(', ')
+                    ->placeholder('—'),
                 TextColumn::make('roles.name')
                     ->label('Papéis')
                     ->badge()
                     ->separator(', '),
+                TextColumn::make('modulos')
+                    ->label('Módulos permitidos')
+                    ->badge()
+                    ->separator(', ')
+                    ->getStateUsing(fn (User $record): array => array_values(
+                        collect($record->modulosPermitidos())->pluck('label')->all(),
+                    ))
+                    ->placeholder('—'),
                 TextColumn::make('area.nome')
                     ->label('Área')
                     ->badge()

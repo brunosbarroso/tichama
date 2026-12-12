@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Modules\Chamados\Models\Ativo;
+use App\Modules\Chamados\Models\Chamado;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

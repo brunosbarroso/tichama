@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Users\Schemas;
 
 use App\Models\Setor;
+use App\Models\User;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -61,6 +63,31 @@ class UserForm
                     ->preload()
                     ->searchable()
                     ->required(),
+                CheckboxList::make('modulos')
+                    ->label('Módulos permitidos')
+                    ->options(fn (): array => collect(config('modules', []))
+                        ->mapWithKeys(fn (array $modulo, string $chave): array => [$chave => $modulo['label']])
+                        ->all())
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->afterStateHydrated(function (CheckboxList $component, ?User $record): void {
+                        if ($record instanceof User && $record->modulos === null) {
+                            $component->state(array_keys($record->modulosPermitidos()));
+                        }
+                    })
+                    ->dehydrateStateUsing(function (mixed $state): ?array {
+                        if (! is_array($state)) {
+                            return null;
+                        }
+
+                        $modulos = array_values(array_filter(
+                            $state,
+                            fn (mixed $modulo): bool => is_string($modulo) && $modulo !== '',
+                        ));
+
+                        return $modulos === [] ? null : $modulos;
+                    })
+                    ->helperText('Define os módulos que o usuário pode abrir. Com apenas um módulo, o login entra direto nele e o seletor de módulos não aparece. Deixe em branco para usar o acesso definido pelos papéis.'),
                 Select::make('area_id')
                     ->label('Área do técnico')
                     ->relationship('area', 'nome')
@@ -75,6 +102,7 @@ class UserForm
                     ->preload()
                     ->live()
                     ->placeholder('Não se aplica')
+                    ->helperText('Unidade padrão do usuário, usada na abertura de chamados.')
                     ->afterStateUpdated(fn (Set $set) => $set('setor_id', null)),
                 Select::make('setor_id')
                     ->label('Setor')
@@ -93,6 +121,15 @@ class UserForm
                         ? 'Selecione a unidade primeiro'
                         : 'Selecione o setor')
                     ->helperText('Os setores são filtrados pela unidade selecionada.'),
+                Select::make('unidadesVisualizaveis')
+                    ->label('Unidades que pode visualizar')
+                    ->relationship('unidadesVisualizaveis', 'nome')
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->columnSpanFull()
+                    ->placeholder('Somente a unidade do cadastro')
+                    ->helperText('Para o papel "usuario", limita os chamados que ele pode visualizar a estas unidades. Sem seleção, ele vê apenas a própria unidade. Admins e técnicos visualizam todas as unidades.'),
                 DateTimePicker::make('email_verified_at')
                     ->label('E-mail verificado em'),
             ]);
