@@ -16,16 +16,51 @@ Sistema Laravel com autenticação por **nome de usuário e senha**, painel admi
 - Logo do projeto: `public/images/tichama-logo.svg`
 - Logo HFM: `public/images/hfm-logo.jpg`
 
-## Como subir o ambiente
+## Como recriar em um novo ambiente Docker (do zero)
+
+Pré-requisitos no novo ambiente: **Git** e **Docker** (com Docker Compose v2). Não é necessário ter PHP, Composer ou Node instalados na máquina host.
 
 ```bash
-./vendor/bin/sail up -d
+# 1. Clonar o repositório
+git clone https://github.com/brunosbarroso/tichama.git
+cd tichama
+
+# 2. Criar o arquivo de ambiente
+cp .env.example .env
+
+# 3. Instalar dependências PHP (inclui o Laravel Sail) via container temporário do Composer
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/app" \
+    -w /app \
+    composer:2 \
+    composer install --ignore-platform-reqs --no-scripts
+
+# 4. Construir e subir os containers (PHP 8.6 + MySQL 8.4)
+./vendor/bin/sail up -d --build
+
+# 5. Finalizar scripts do Composer/Filament, gerar APP_KEY e criar link de storage
+./vendor/bin/sail composer dump-autoload
+./vendor/bin/sail artisan key:generate
+./vendor/bin/sail artisan storage:link
+
+# 6. Executar migrations e seeders (aguarde o MySQL ficar healthy)
 ./vendor/bin/sail artisan migrate --seed
-./vendor/bin/sail npm install
+
+# 7. Instalar dependências front-end e compilar assets
+./vendor/bin/sail npm ci
 ./vendor/bin/sail npm run build
 ```
 
 Acesse: <http://localhost>
+
+> Se as portas `80`, `3306` ou `5173` já estiverem em uso no novo ambiente, ajuste `APP_PORT`, `FORWARD_DB_PORT` e `VITE_PORT` no `.env` antes do passo 4.
+
+## Como subir o ambiente (já instalado)
+
+```bash
+./vendor/bin/sail up -d
+```
 
 ## Acesso inicial
 
