@@ -3,6 +3,11 @@
 @section('title', 'Painel | Tichama')
 
 @section('content')
+    @php
+        $usuarioAtual = auth()->user();
+        $podeAcessar = fn (string $item): bool => $usuarioAtual->podeAcessarItem($item);
+    @endphp
+
     <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand to-brand-dark p-8 text-white shadow-xl shadow-brand/20 sm:p-10">
         <div aria-hidden="true" class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl"></div>
         <div aria-hidden="true" class="absolute -bottom-24 right-24 h-56 w-56 rounded-full bg-sky-300/20 blur-2xl"></div>
@@ -29,7 +34,7 @@
     </section>
 
     <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        @if (array_key_exists('chamados', $modulosDisponiveis ?? config('modules', [])))
+        @if ($podeAcessar('chamados') || $podeAcessar('atendimentos'))
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-light text-brand">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
@@ -41,23 +46,27 @@
                     Abra uma solicitação para TI, Ar Condicionado ou Manutenção e acompanhe o andamento.
                 </p>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                    <a
-                        href="{{ route('chamados.create') }}"
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
-                    >
-                        Abrir chamado
-                    </a>
-                    <a
-                        href="{{ route('chamados.index') }}"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                    >
-                        Ver todos
-                    </a>
+                    @if ($podeAcessar('chamados'))
+                        <a
+                            href="{{ route('chamados.create') }}"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
+                        >
+                            Abrir chamado
+                        </a>
+                    @endif
+                    @if ($podeAcessar('chamados') || $podeAcessar('atendimentos'))
+                        <a
+                            href="{{ route('chamados.index') }}"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                        >
+                            Ver todos
+                        </a>
+                    @endif
                 </div>
             </div>
         @endif
 
-        @if (array_key_exists('checklist', $modulosDisponiveis ?? config('modules', [])))
+        @if ($podeAcessar('checklists'))
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-light text-brand">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">

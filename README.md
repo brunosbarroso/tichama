@@ -1,6 +1,6 @@
 # Tichama
 
-Sistema Laravel em **monólito modular** com autenticação por **nome de usuário e senha**, painel administrativo, controle de acesso baseado em papéis e permissões, registro de **chamados** de TI, Ar Condicionado e Manutenção (com ativos, materiais e atendimento por técnicos) e **checklists** de inspeção e acompanhamento.
+Sistema Laravel em **monólito modular** com autenticação por **nome de usuário e senha**, painel administrativo, controle de acesso por papéis e por item (com ajustes individuais por usuário), registro de **chamados** de TI, Ar Condicionado e Manutenção (com ativos, materiais e atendimento por técnicos) e **checklists** de inspeção e acompanhamento.
 
 ## Stack
 
@@ -23,7 +23,7 @@ O sistema é um monólito modular nativo, sem pacote externo de módulos. Cada d
 - `app/Modules/Chamados` — chamados, históricos, atendimentos, ativos, tipos de ativo, materiais e definições de problema;
 - `app/Modules/Checklist` — checklists, itens de verificação e vínculo com chamados.
 
-Cada módulo possui seu próprio `ServiceProvider`, que registra as rotas (`routes.php`) e o namespace das views (`chamados::...` e `checklist::...`). As rotas são carregadas com os middlewares `web`, `auth` e `modulo:<chave>`.
+Cada módulo possui seu próprio `ServiceProvider`, que registra as rotas (`routes.php`) e o namespace das views (`chamados::...` e `checklist::...`). As rotas são carregadas com os middlewares `web`, `auth`, `modulo:<chave>` e `acesso:<item>`.
 
 Permanecem **centralizados** em `app/`, `resources/views/` e `database/migrations/`:
 
@@ -33,15 +33,29 @@ Permanecem **centralizados** em `app/`, `resources/views/` e `database/migration
 - painel Filament;
 - migrations e seeders.
 
-### Acesso e troca de módulo
+### Acesso por item e troca de módulo
 
-Os módulos disponíveis são definidos em `config/modules.php` (rótulo, descrição, rota inicial, papéis autorizados e prefixos de rota). O middleware `DefinirModuloAtivo` compartilha os módulos permitidos com as views e mantém o módulo ativo na sessão; `EnsureModuloAccess` bloqueia o acesso a rotas de módulos não permitidos.
+Os itens de acesso ficam em `config/acessos.php`, agrupados pelo módulo a que pertencem:
 
-O cadastro de usuário no painel administrativo possui o campo **Módulos permitidos**. Quando preenchido, ele define exatamente os módulos que o usuário pode abrir e prevalece sobre os papéis. Quando fica em branco, o acesso é calculado pelos papéis do usuário conforme a tabela de acesso aos módulos.
+| Item | Rota inicial | Papéis que recebem por padrão |
+|------|--------------|-------------------------------|
+| `chamados` | `/chamados` | todos |
+| `atendimentos` | `/chamados` | `super_admin`, `admin`, `panel_user`, `tecnico` |
+| `ativos` | `/ativos` | `super_admin`, `admin` |
+| `materiais` | `/materiais` | `super_admin`, `admin` |
+| `definicoes` | `/definicoes` | `super_admin`, `admin` |
+| `unidades` | `/unidades` | `super_admin`, `admin` |
+| `setores` | `/setores` | `super_admin`, `admin` |
+| `checklists` | `/checklists` | `super_admin`, `admin`, `panel_user`, `tecnico` |
 
-- **Usuários sem nenhum papel e sem módulos explícitos** recebem acesso a todos os módulos (comportamento de instalações recém-criadas).
-- Se o usuário tem acesso a **um único módulo**, o login redireciona direto para ele, sem tela de seleção e sem seletor de módulo no topo.
-- Se tem acesso a **mais de um**, o login abre a tela `/modulos` para escolher qual abrir.
+`Definições`, `Unidades` e `Setores` aparecem no menu **Cadastros** apenas para quem possui o respectivo item. Um módulo fica disponível quando o usuário possui pelo menos um item ligado a ele. O middleware `DefinirModuloAtivo` compartilha os módulos permitidos com as views e mantém o módulo ativo na sessão; `EnsureModuloAccess` bloqueia rotas de módulos não permitidos e `EnsureAcessoItem` (`acesso:<item>` ou `acesso:item1,item2`) bloqueia rotas de itens não permitidos. O menu e o dashboard apenas refletem a mesma checagem feita no servidor.
+
+O cadastro de usuário no painel administrativo possui o campo **Acessos permitidos**, pré-preenchido com o padrão vigente dos papéis. Quando o campo é salvo com uma seleção, ela define exatamente os itens que o usuário pode abrir e prevalece sobre os papéis. Quando fica em branco, o acesso volta a ser calculado pelos papéis.
+
+- **Usuários sem nenhum papel e sem acessos explícitos** recebem acesso a todos os itens (comportamento de instalações recém-criadas).
+- Uma lista explícita vazia no banco (`[]`) significa **nenhum acesso**.
+- Se o usuário tem acesso a **um único módulo**, o login redireciona direto para o primeiro item acessível dele, sem tela de seleção e sem seletor de módulo no topo. Um usuário só com `ativos`, por exemplo, entra direto em `/ativos`.
+- Se tem acesso a **mais de um módulo**, o login abre a tela `/modulos` para escolher qual abrir.
 - Depois do login, o **seletor no topo das telas** permite trocar de módulo a qualquer momento quando há mais de um módulo disponível.
 
 ## Como recriar em um novo ambiente Docker (do zero)
@@ -92,11 +106,11 @@ Acesse: <http://localhost>
 
 ## Acesso inicial
 
-| Usuário   | Senha      | Papel         | Área | Acesso ao painel | Módulos              |
-|-----------|------------|---------------|------|------------------|----------------------|
-| `admin`   | `password` | `super_admin` | —    | Sim              | Chamados + Checklists |
-| `usuario` | `password` | `usuario`     | —    | Não              | Chamados             |
-| `tecnico` | `password` | `tecnico`     | TI   | Não              | Chamados + Checklists |
+| Usuário   | Senha      | Papel         | Área | Acesso ao painel | Itens de acesso |
+|-----------|------------|---------------|------|------------------|-----------------|
+| `admin`   | `password` | `super_admin` | —    | Sim              | Todos |
+| `usuario` | `password` | `usuario`     | —    | Não              | Chamados |
+| `tecnico` | `password` | `tecnico`     | TI   | Não              | Chamados, Atendimentos e Checklists |
 
 > Troque a senha do `admin` no primeiro acesso real.
 
@@ -229,21 +243,21 @@ Os seeders usam `firstOrCreate`/`updateOrCreate`, então podem ser executados no
 
 No painel ` /admin `:
 
-- **Administração → Usuários**: cadastro, edição, senha, papéis, **Módulos permitidos**, **Área do técnico**, **Unidade**, **Setor**, **Celular** (10 ou 11 dígitos, somente números) e **Unidades que pode visualizar**. O **e-mail é opcional**.
+- **Administração → Usuários**: cadastro, edição, senha, papéis, **Acessos permitidos**, **Área do técnico**, **Unidade**, **Setor**, **Celular** (10 ou 11 dígitos, somente números) e **Unidades que pode visualizar**. O **e-mail é opcional**.
 - **Filament Shield → Roles**: criação de papéis e marcação das permissões (24 permissões geradas para os recursos/páginas).
 
-### Acesso aos módulos
+### Acesso aos itens
 
-| Papel | Chamados | Checklists |
-|-------|----------|------------|
-| `super_admin` | Sim | Sim |
-| `admin` | Sim | Sim |
-| `panel_user` | Sim | Sim |
-| `tecnico` | Sim | Sim |
-| `usuario` | Sim | Não |
-| sem papel | Sim | Sim |
+Os padrões por papel ficam em `config/acessos.php` e servem de base quando o campo **Acessos permitidos** do usuário está vazio. O campo, quando preenchido, substitui integralmente esses padrões.
 
-Os papéis autorizados por módulo ficam em `config/modules.php` e servem de padrão quando o campo **Módulos permitidos** do usuário está vazio. Quando o campo está preenchido, ele prevalece sobre a tabela acima.
+| Papel | Chamados | Atendimentos | Ativos | Materiais | Definições | Unidades | Setores | Checklists |
+|-------|----------|--------------|--------|-----------|------------|----------|---------|------------|
+| `super_admin` | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
+| `admin` | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
+| `panel_user` | Sim | Sim | Não | Não | Não | Não | Não | Sim |
+| `tecnico` | Sim | Sim | Não | Não | Não | Não | Não | Sim |
+| `usuario` | Sim | Não | Não | Não | Não | Não | Não | Não |
+| sem papel | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
 
 O papel `super_admin` tem acesso total via `Gate::before`. Os demais papéis usam as permissões atribuídas. O papel `tecnico` não acessa o painel Filament; ele usa a interface de chamados, a tela de atendimento e os checklists.
 

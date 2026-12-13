@@ -54,7 +54,7 @@ class ModuloTest extends TestCase
     {
         Role::findOrCreate('tecnico', 'web');
 
-        $user = User::factory()->create(['modulos' => ['checklist']]);
+        $user = User::factory()->create(['acessos' => ['checklists']]);
         $user->assignRole('tecnico');
 
         $this->post(route('login'), [
@@ -73,7 +73,7 @@ class ModuloTest extends TestCase
     {
         Role::findOrCreate('usuario', 'web');
 
-        $user = User::factory()->create(['modulos' => ['checklist']]);
+        $user = User::factory()->create(['acessos' => ['checklists']]);
         $user->assignRole('usuario');
 
         $this->assertTrue($user->podeAcessarModulo('checklist'));
@@ -92,7 +92,7 @@ class ModuloTest extends TestCase
     {
         Role::findOrCreate('usuario', 'web');
 
-        $user = User::factory()->create(['modulos' => ['chamados', 'checklist']]);
+        $user = User::factory()->create(['acessos' => ['chamados', 'checklists']]);
         $user->assignRole('usuario');
 
         $this->post(route('login'), [
@@ -108,7 +108,7 @@ class ModuloTest extends TestCase
 
     public function test_unknown_module_keys_are_ignored(): void
     {
-        $user = User::factory()->create(['modulos' => ['checklist', 'inexistente']]);
+        $user = User::factory()->create(['acessos' => ['checklists', 'inexistente']]);
 
         $this->assertSame(['checklist'], array_keys($user->modulosPermitidos()));
     }

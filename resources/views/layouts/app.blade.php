@@ -24,6 +24,10 @@
         $cadastrosAtivo = request()->routeIs('definicoes.*', 'unidades.*', 'setores.*');
         $modulos = $modulosDisponiveis ?? config('modules', []);
         $moduloSelecionado = $moduloAtivo ?? array_key_first($modulos);
+        $acessos = auth()->check() ? auth()->user()->acessosPermitidos() : [];
+        $pode = fn (string $item): bool => array_key_exists($item, $acessos);
+        $temChamados = $pode('chamados') || $pode('atendimentos');
+        $temCadastros = $pode('definicoes') || $pode('unidades') || $pode('setores');
     @endphp
 
     <div class="min-h-screen">
@@ -38,46 +42,58 @@
                         Painel
                     </a>
 
-                    @if (array_key_exists('chamados', $modulos))
+                    @if ($temChamados)
                         <a href="{{ route('chamados.index') }}" class="{{ $navLink }} {{ request()->routeIs('chamados.*', 'atendimentos.*') ? $navActive : $navIdle }}">
                             Chamados
                         </a>
+                    @endif
+
+                    @if ($pode('ativos'))
                         <a href="{{ route('ativos.index') }}" class="{{ $navLink }} {{ request()->routeIs('ativos.*', 'tipos-ativos.*') ? $navActive : $navIdle }}">
                             Ativos
                         </a>
+                    @endif
+
+                    @if ($pode('materiais'))
                         <a href="{{ route('materiais.index') }}" class="{{ $navLink }} {{ request()->routeIs('materiais.*') ? $navActive : $navIdle }}">
                             Materiais
                         </a>
                     @endif
 
-                    @if (array_key_exists('checklist', $modulos))
+                    @if ($pode('checklists'))
                         <a href="{{ route('checklists.index') }}" class="{{ $navLink }} {{ request()->routeIs('checklists.*') ? $navActive : $navIdle }}">
                             Checklists
                         </a>
                     @endif
 
-                    <details class="group relative shrink-0" data-dropdown>
-                        <summary class="{{ $navLink }} {{ $cadastrosAtivo ? $navActive : $navIdle }} flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
-                            Cadastros
-                            <svg class="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-                            </svg>
-                        </summary>
+                    @if ($temCadastros)
+                        <details class="group relative shrink-0" data-dropdown>
+                            <summary class="{{ $navLink }} {{ $cadastrosAtivo ? $navActive : $navIdle }} flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+                                Cadastros
+                                <svg class="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                                </svg>
+                            </summary>
 
-                        <div class="absolute right-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10 sm:left-0 sm:right-auto">
-                            @if (array_key_exists('chamados', $modulos))
-                                <a href="{{ route('definicoes.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('definicoes.*') ? $dropdownActive : $dropdownIdle }}">
-                                    Definições
-                                </a>
-                            @endif
-                            <a href="{{ route('unidades.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('unidades.*') ? $dropdownActive : $dropdownIdle }}">
-                                Unidades
-                            </a>
-                            <a href="{{ route('setores.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('setores.*') ? $dropdownActive : $dropdownIdle }}">
-                                Setores
-                            </a>
-                        </div>
-                    </details>
+                            <div class="absolute right-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10 sm:left-0 sm:right-auto">
+                                @if ($pode('definicoes'))
+                                    <a href="{{ route('definicoes.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('definicoes.*') ? $dropdownActive : $dropdownIdle }}">
+                                        Definições
+                                    </a>
+                                @endif
+                                @if ($pode('unidades'))
+                                    <a href="{{ route('unidades.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('unidades.*') ? $dropdownActive : $dropdownIdle }}">
+                                        Unidades
+                                    </a>
+                                @endif
+                                @if ($pode('setores'))
+                                    <a href="{{ route('setores.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('setores.*') ? $dropdownActive : $dropdownIdle }}">
+                                        Setores
+                                    </a>
+                                @endif
+                            </div>
+                        </details>
+                    @endif
                 </nav>
 
                 <div class="order-2 ml-auto flex items-center gap-3 sm:order-3">

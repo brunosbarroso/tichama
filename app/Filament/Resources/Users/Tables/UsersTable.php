@@ -54,14 +54,15 @@ class UsersTable
                     ->label('Papéis')
                     ->badge()
                     ->separator(', '),
-                TextColumn::make('modulos')
-                    ->label('Módulos permitidos')
+                TextColumn::make('acessos')
+                    ->label('Acessos permitidos')
                     ->badge()
                     ->separator(', ')
                     ->getStateUsing(fn (User $record): array => array_values(
-                        collect($record->modulosPermitidos())->pluck('label')->all(),
+                        collect($record->acessosPermitidos())->pluck('label')->all(),
                     ))
-                    ->placeholder('—'),
+                    ->limitList(3)
+                    ->placeholder('Padrão do papel'),
                 TextColumn::make('area.nome')
                     ->label('Área')
                     ->badge()

@@ -9,15 +9,17 @@
             <p class="mt-1 text-sm text-slate-500">Acompanhe as solicitações abertas para TI, Ar Condicionado e Manutenção.</p>
         </div>
 
-        <a
-            href="{{ route('chamados.create') }}"
-            class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
-        >
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Novo chamado
-        </a>
+        @if (auth()->user()->podeAcessarItem('chamados'))
+            <a
+                href="{{ route('chamados.create') }}"
+                class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+            >
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                Novo chamado
+            </a>
+        @endif
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -30,12 +32,14 @@
                 </span>
                 <h2 class="mt-4 text-lg font-semibold text-slate-900">Nenhum chamado aberto</h2>
                 <p class="mt-1 max-w-sm text-sm text-slate-500">Comece registrando uma nova solicitação de atendimento.</p>
-                <a
-                    href="{{ route('chamados.create') }}"
-                    class="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark"
-                >
-                    Abrir chamado
-                </a>
+                @if (auth()->user()->podeAcessarItem('chamados'))
+                    <a
+                        href="{{ route('chamados.create') }}"
+                        class="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark"
+                    >
+                        Abrir chamado
+                    </a>
+                @endif
             </div>
         @else
             <div class="overflow-x-auto">

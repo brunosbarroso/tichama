@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\DefinirModuloAtivo;
+use App\Http\Middleware\EnsureAcessoItem;
 use App\Http\Middleware\EnsureModuloAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
+            'acesso' => EnsureAcessoItem::class,
             'modulo' => EnsureModuloAccess::class,
         ]);
     })

@@ -63,16 +63,14 @@ class UserForm
                     ->preload()
                     ->searchable()
                     ->required(),
-                CheckboxList::make('modulos')
-                    ->label('Módulos permitidos')
-                    ->options(fn (): array => collect(config('modules', []))
-                        ->mapWithKeys(fn (array $modulo, string $chave): array => [$chave => $modulo['label']])
-                        ->all())
+                CheckboxList::make('acessos')
+                    ->label('Acessos permitidos')
+                    ->options(fn (): array => self::opcoesDeAcesso())
                     ->columns(2)
                     ->columnSpanFull()
                     ->afterStateHydrated(function (CheckboxList $component, ?User $record): void {
-                        if ($record instanceof User && $record->modulos === null) {
-                            $component->state(array_keys($record->modulosPermitidos()));
+                        if ($record instanceof User && $record->acessos === null) {
+                            $component->state(array_keys($record->acessosPermitidos()));
                         }
                     })
                     ->dehydrateStateUsing(function (mixed $state): ?array {
@@ -80,14 +78,14 @@ class UserForm
                             return null;
                         }
 
-                        $modulos = array_values(array_filter(
+                        $acessos = array_values(array_filter(
                             $state,
-                            fn (mixed $modulo): bool => is_string($modulo) && $modulo !== '',
+                            fn (mixed $item): bool => is_string($item) && $item !== '',
                         ));
 
-                        return $modulos === [] ? null : $modulos;
+                        return $acessos === [] ? null : $acessos;
                     })
-                    ->helperText('Define os módulos que o usuário pode abrir. Com apenas um módulo, o login entra direto nele e o seletor de módulos não aparece. Deixe em branco para usar o acesso definido pelos papéis.'),
+                    ->helperText('Define exatamente o que o usuário pode abrir. Sem seleção, vale o padrão dos papéis. Com apenas um módulo, o login entra direto nele e o seletor não aparece.'),
                 Select::make('area_id')
                     ->label('Área do técnico')
                     ->relationship('area', 'nome')
@@ -133,5 +131,23 @@ class UserForm
                 DateTimePicker::make('email_verified_at')
                     ->label('E-mail verificado em'),
             ]);
+    }
+
+    /**
+     * Opções do campo de acessos, na ordem do catálogo.
+     *
+     * @return array<string, string>
+     */
+    private static function opcoesDeAcesso(): array
+    {
+        $opcoes = [];
+
+        foreach (config('acessos', []) as $grupo) {
+            foreach ($grupo['itens'] ?? [] as $chave => $item) {
+                $opcoes[$chave] = $item['label'] ?? $chave;
+            }
+        }
+
+        return $opcoes;
     }
 }

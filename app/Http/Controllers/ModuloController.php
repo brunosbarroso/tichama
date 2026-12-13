@@ -34,8 +34,12 @@ class ModuloController extends Controller
 
         $request->session()->put('modulo_ativo', $modulo);
 
+        $rota = $user->rotaInicialModulo($modulo);
+
+        abort_if($rota === null, 403);
+
         return redirect()
-            ->route(config("modules.{$modulo}.home"))
+            ->route($rota)
             ->with('success', 'Módulo '.config("modules.{$modulo}.label").' aberto.');
     }
 }

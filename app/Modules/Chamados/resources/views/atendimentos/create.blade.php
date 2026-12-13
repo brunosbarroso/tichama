@@ -87,7 +87,7 @@
                         <x-field-error name="definicao_problema_id" />
                         <p class="mt-1.5 text-xs text-slate-400">
                             Definições cadastradas para a área {{ $chamado->area->nome }}.
-                            @if ($definicoes->isEmpty())
+                            @if ($definicoes->isEmpty() && auth()->user()->podeAcessarItem('definicoes'))
                                 <a href="{{ route('definicoes.create') }}" class="font-medium text-brand hover:underline">Cadastre uma definição</a>.
                             @endif
                         </p>
@@ -140,7 +140,9 @@
                     @if ($materiais->isEmpty())
                         <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-5 text-sm text-slate-500">
                             Nenhum material cadastrado.
-                            <a href="{{ route('materiais.create') }}" class="font-semibold text-brand hover:underline">Cadastre um material</a>.
+                            @if (auth()->user()->podeAcessarItem('materiais'))
+                                <a href="{{ route('materiais.create') }}" class="font-semibold text-brand hover:underline">Cadastre um material</a>.
+                            @endif
                         </div>
                     @else
                         <div class="grid gap-3 sm:grid-cols-2">

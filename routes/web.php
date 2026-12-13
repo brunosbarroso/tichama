@@ -20,8 +20,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/modulos', [ModuloController::class, 'selecionar'])->name('modulos.selecionar');
     Route::post('/modulos', [ModuloController::class, 'ativar'])->name('modulos.ativar');
 
+    // Consulta usada pelos formulários de chamado; disponível a qualquer usuário autenticado.
     Route::get('/unidades/{unidade}/setores', [SetorController::class, 'porUnidade'])->name('unidades.setores');
 
-    Route::resource('unidades', UnidadeController::class)->except('show');
-    Route::resource('setores', SetorController::class)->except('show')->parameters(['setores' => 'setor']);
+    Route::middleware('acesso:unidades')->group(function () {
+        Route::resource('unidades', UnidadeController::class)->except('show');
+    });
+
+    Route::middleware('acesso:setores')->group(function () {
+        Route::resource('setores', SetorController::class)->except('show')->parameters(['setores' => 'setor']);
+    });
 });

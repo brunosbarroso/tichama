@@ -148,10 +148,11 @@
                 </form>
             </section>
 
-            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
-                    <div>
-                        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Chamados vinculados</h2>
+            @if (auth()->user()->podeAcessarItem('chamados'))
+                <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+                        <div>
+                            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Chamados vinculados</h2>
                         <p class="mt-1 text-xs text-slate-400">Um checklist pode estar ligado a um ou mais chamados.</p>
                     </div>
                 </div>
@@ -217,7 +218,8 @@
                         </form>
                     @endif
                 </div>
-            </section>
+                </section>
+            @endif
         </div>
 
         <aside class="space-y-6">
@@ -252,18 +254,20 @@
             <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Ações</h2>
 
-                <form method="POST" action="{{ route('checklists.gerar-chamado', $checklist) }}" onsubmit="return confirm('Gerar um chamado a partir deste checklist?');">
-                    @csrf
-                    <button
-                        type="submit"
-                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
-                    >
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        Gerar chamado
-                    </button>
-                </form>
+                @if (auth()->user()->podeAcessarItem('chamados'))
+                    <form method="POST" action="{{ route('checklists.gerar-chamado', $checklist) }}" onsubmit="return confirm('Gerar um chamado a partir deste checklist?');">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+                        >
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            Gerar chamado
+                        </button>
+                    </form>
+                @endif
 
                 <a
                     href="{{ route('checklists.edit', $checklist) }}"

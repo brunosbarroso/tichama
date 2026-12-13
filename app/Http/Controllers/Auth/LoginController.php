@@ -59,7 +59,9 @@ class LoginController extends Controller
         if (count($modulos) === 1) {
             $chave = array_key_first($modulos);
 
-            return route($modulos[$chave]['home']);
+            if (($rota = $user->rotaInicialModulo($chave)) !== null) {
+                return route($rota);
+            }
         }
 
         return route('modulos.selecionar');

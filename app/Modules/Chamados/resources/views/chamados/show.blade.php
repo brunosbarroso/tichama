@@ -63,7 +63,7 @@
                 </div>
             </section>
 
-            @if (auth()->user()->podeAcessarModulo('checklist'))
+            @if (auth()->user()->podeAcessarItem('checklists') && auth()->user()->podeAcessarItem('chamados'))
                 <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
                         <div>
@@ -268,7 +268,7 @@
             </section>
 
             @if (! $chamado->atendimento)
-                @if ($chamado->podeSerAtendidoPor(auth()->user()))
+                @if (auth()->user()->podeAcessarItem('atendimentos') && $chamado->podeSerAtendidoPor(auth()->user()))
                     <section class="overflow-hidden rounded-2xl border border-brand/20 bg-brand-light/70 p-5">
                         <p class="text-sm font-semibold text-brand">Chamado disponível para atendimento</p>
                         <p class="mt-1 text-sm text-slate-600">Você é técnico da área {{ $chamado->area->nome }} e pode registrar o atendimento deste chamado.</p>
@@ -290,15 +290,17 @@
                 @endif
             @endif
 
-            <a
-                href="{{ route('chamados.create') }}"
-                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
-            >
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                Abrir outro chamado
-            </a>
+            @if (auth()->user()->podeAcessarItem('chamados'))
+                <a
+                    href="{{ route('chamados.create') }}"
+                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    Abrir outro chamado
+                </a>
+            @endif
         </aside>
     </div>
 @endsection

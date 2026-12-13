@@ -126,7 +126,7 @@ class FilamentUserTest extends TestCase
         );
     }
 
-    public function test_admin_can_assign_modules_to_user(): void
+    public function test_admin_can_assign_accesses_to_user(): void
     {
         Filament::setCurrentPanel('admin');
 
@@ -145,18 +145,18 @@ class FilamentUserTest extends TestCase
                 'email' => null,
                 'password' => 'password',
                 'roles' => [$papel->id],
-                'modulos' => ['checklist'],
+                'acessos' => ['checklists'],
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         $user = User::where('username', 'usuariochecklist')->firstOrFail();
 
-        $this->assertSame(['checklist'], $user->modulos);
+        $this->assertSame(['checklists'], $user->acessos);
         $this->assertSame(['checklist'], array_keys($user->modulosPermitidos()));
     }
 
-    public function test_edit_form_prefills_effective_modules_when_none_are_set(): void
+    public function test_edit_form_prefills_effective_accesses_when_none_are_set(): void
     {
         Filament::setCurrentPanel('admin');
 
@@ -169,16 +169,16 @@ class FilamentUserTest extends TestCase
         $papel = Role::findOrCreate('usuario', 'web');
 
         $user = User::factory()->create([
-            'name' => 'Usuário Sem Módulos Explícitos',
-            'username' => 'semmodulos',
+            'name' => 'Usuário Sem Acessos Explícitos',
+            'username' => 'semacessos',
             'email' => null,
-            'modulos' => null,
+            'acessos' => null,
         ]);
         $user->assignRole($papel);
 
         Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
             ->assertFormSet([
-                'modulos' => ['chamados'],
+                'acessos' => ['chamados'],
             ]);
     }
 

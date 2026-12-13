@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'admin@tichama.local',
                 'password' => 'password',
                 'email_verified_at' => now(),
-                'modulos' => ['chamados', 'checklist'],
+                'acessos' => ['chamados', 'atendimentos', 'ativos', 'materiais', 'definicoes', 'unidades', 'setores', 'checklists'],
             ],
         );
 
@@ -54,7 +54,7 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => now(),
                 'unidade_id' => $hfm?->id,
                 'setor_id' => $pediatria?->id,
-                'modulos' => ['chamados'],
+                'acessos' => ['chamados'],
             ],
         );
 
@@ -72,7 +72,7 @@ class DatabaseSeeder extends Seeder
                 'password' => 'password',
                 'email_verified_at' => now(),
                 'area_id' => Area::where('slug', 'ti')->value('id'),
-                'modulos' => ['chamados', 'checklist'],
+                'acessos' => ['chamados', 'atendimentos', 'checklists'],
             ],
         );
 

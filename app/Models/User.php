@@ -18,7 +18,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'username', 'email', 'celular', 'password', 'area_id', 'unidade_id', 'setor_id', 'modulos'])]
+#[Fillable(['name', 'username', 'email', 'celular', 'password', 'area_id', 'unidade_id', 'setor_id', 'acessos'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -35,7 +35,7 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'modulos' => 'array',
+            'acessos' => 'array',
         ];
     }
 
@@ -171,31 +171,60 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Itens de acesso permitidos ao usuário.
+     *
+     * Quando o campo "Acessos permitidos" está preenchido, ele prevalece sobre
+     * os papéis. Sem acessos explícitos, vale o padrão de cada item por papel.
+     * Usuários sem nenhum papel recebem todos os itens, preservando o
+     * comportamento de instalações recém-criadas.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function acessosPermitidos(): array
+    {
+        $itens = $this->catalogoDeAcessos();
+
+        if (is_array($this->acessos)) {
+            return array_intersect_key($itens, array_flip($this->acessos));
+        }
+
+        if ($this->getRoleNames()->isEmpty()) {
+            return $itens;
+        }
+
+        return array_filter(
+            $itens,
+            fn (array $item): bool => $this->hasAnyRole($item['padrao'] ?? []),
+        );
+    }
+
+    /**
+     * Indica se o usuário pode acessar o item informado.
+     */
+    public function podeAcessarItem(string $item): bool
+    {
+        return array_key_exists($item, $this->acessosPermitidos());
+    }
+
+    /**
      * Módulos que o usuário pode acessar.
      *
-     * Quando o campo "Módulos permitidos" está preenchido, ele prevalece sobre
-     * os papéis. Sem módulos explícitos, vale o mapeamento por papéis. Usuários
-     * sem nenhum papel recebem acesso a todos os módulos, preservando o
-     * comportamento de instalações recém-criadas.
+     * Um módulo fica disponível quando o usuário possui pelo menos um dos
+     * itens de acesso ligados a ele.
      *
      * @return array<string, array<string, mixed>>
      */
     public function modulosPermitidos(): array
     {
-        $modulos = config('modules', []);
-        $modulosExplicitos = $this->modulos;
-
-        if (is_array($modulosExplicitos) && $modulosExplicitos !== []) {
-            return array_intersect_key($modulos, array_flip($modulosExplicitos));
-        }
-
-        if ($this->getRoleNames()->isEmpty()) {
-            return $modulos;
-        }
+        $acessos = $this->acessosPermitidos();
 
         return array_filter(
-            $modulos,
-            fn (array $modulo): bool => $this->hasAnyRole($modulo['roles'] ?? []),
+            config('modules', []),
+            fn (array $modulo, string $chave): bool => array_intersect_key(
+                config("acessos.{$chave}.itens", []),
+                $acessos,
+            ) !== [],
+            ARRAY_FILTER_USE_BOTH,
         );
     }
 
@@ -205,6 +234,43 @@ class User extends Authenticatable implements FilamentUser
     public function podeAcessarModulo(string $modulo): bool
     {
         return array_key_exists($modulo, $this->modulosPermitidos());
+    }
+
+    /**
+     * Primeira rota acessível do módulo informado.
+     *
+     * Usada no login e na troca de módulo para abrir uma tela que o usuário
+     * realmente pode acessar, mesmo quando não possui o item "principal".
+     */
+    public function rotaInicialModulo(string $modulo): ?string
+    {
+        $acessos = $this->acessosPermitidos();
+
+        foreach (config("acessos.{$modulo}.itens", []) as $chave => $item) {
+            if (array_key_exists($chave, $acessos)) {
+                return $item['rota'] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Itens de acesso de todos os grupos do catálogo.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function catalogoDeAcessos(): array
+    {
+        $itens = [];
+
+        foreach (config('acessos', []) as $grupo) {
+            foreach ($grupo['itens'] ?? [] as $chave => $item) {
+                $itens[$chave] = $item;
+            }
+        }
+
+        return $itens;
     }
 
     /**

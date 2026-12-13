@@ -120,7 +120,9 @@
                     <x-field-error name="definicao_problema_id" />
                     <p id="definicao-hint" class="mt-1.5 text-xs text-slate-400">
                         Os tipos são carregados a partir das definições de problema da área escolhida.
-                        <a href="{{ route('definicoes.create') }}" class="font-medium text-brand hover:underline">Cadastre uma definição</a>.
+                        @if (auth()->user()->podeAcessarItem('definicoes'))
+                            <a href="{{ route('definicoes.create') }}" class="font-medium text-brand hover:underline">Cadastre uma definição</a>.
+                        @endif
                     </p>
                 </div>
 

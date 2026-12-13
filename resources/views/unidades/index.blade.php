@@ -54,9 +54,11 @@
                             <tr class="transition hover:bg-slate-50/60">
                                 <td class="px-5 py-4 font-semibold text-slate-900">{{ $unidade->nome }}</td>
                                 <td class="whitespace-nowrap px-5 py-4">
-                                    <a href="{{ route('setores.index', ['unidade' => $unidade->id]) }}" class="inline-flex items-center rounded-full bg-brand-light px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-brand/15">
-                                        {{ $unidade->setores_count }} {{ $unidade->setores_count === 1 ? 'setor' : 'setores' }}
-                                    </a>
+                                    @if (auth()->user()->podeAcessarItem('setores'))
+                                        <a href="{{ route('setores.index', ['unidade' => $unidade->id]) }}" class="inline-flex items-center rounded-full bg-brand-light px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-brand/15">
+                                            {{ $unidade->setores_count }} {{ $unidade->setores_count === 1 ? 'setor' : 'setores' }}
+                                        </a>
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-slate-600">{{ $unidade->chamados_count }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-slate-500">{{ $unidade->created_at->format('d/m/Y') }}</td>
