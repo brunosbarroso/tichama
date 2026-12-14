@@ -4,20 +4,23 @@ import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { CHECKLIST_STATUSES, statusChecklistClasses, statusChecklistLabel } from '@/utils/formatters';
-import type { ChecklistItem, PaginatedData, UnidadeItem } from '@/types';
+import type { ChecklistItem, PaginatedData, TipoChecklistItem, UnidadeItem } from '@/types';
 
 const props = defineProps<{
     checklists: PaginatedData<ChecklistItem>;
     unidades: UnidadeItem[];
+    tipos: TipoChecklistItem[];
     filtros: {
         q: string;
         unidade: number | null;
+        tipo: number | null;
         status: string;
     };
 }>();
 
 const busca = ref(props.filtros.q ?? '');
 const unidade = ref<string | number>(props.filtros.unidade ?? '');
+const tipo = ref<string | number>(props.filtros.tipo ?? '');
 const status = ref(props.filtros.status ?? '');
 
 watch(
@@ -25,11 +28,14 @@ watch(
     (novosFiltros) => {
         busca.value = novosFiltros.q ?? '';
         unidade.value = novosFiltros.unidade ?? '';
+        tipo.value = novosFiltros.tipo ?? '';
         status.value = novosFiltros.status ?? '';
     },
 );
 
-const temFiltrosAtivos = computed(() => Boolean(props.filtros.q || props.filtros.unidade || props.filtros.status));
+const temFiltrosAtivos = computed(() =>
+    Boolean(props.filtros.q || props.filtros.unidade || props.filtros.tipo || props.filtros.status),
+);
 
 function filtrar(): void {
     const params: Record<string, string | number> = {};
@@ -39,6 +45,9 @@ function filtrar(): void {
     }
     if (unidade.value) {
         params.unidade = unidade.value;
+    }
+    if (tipo.value) {
+        params.tipo = tipo.value;
     }
     if (status.value) {
         params.status = status.value;
@@ -53,6 +62,7 @@ function filtrar(): void {
 function limparFiltros(): void {
     busca.value = '';
     unidade.value = '';
+    tipo.value = '';
     status.value = '';
 
     router.get('/checklists', {}, {
@@ -78,15 +88,23 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                 <p class="mt-1 text-sm text-slate-500">Acompanhe listas de verificação de inspeções, rotinas e serviços.</p>
             </div>
 
-            <Link
-                href="/checklists/novo"
-                class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
-            >
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                Novo checklist
-            </Link>
+            <div class="flex flex-wrap items-center gap-2">
+                <Link
+                    href="/tipos-checklists"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                >
+                    Tipos de checklist
+                </Link>
+                <Link
+                    href="/checklists/novo"
+                    class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    Novo checklist
+                </Link>
+            </div>
         </div>
 
         <form class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="filtrar">
@@ -117,6 +135,21 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                     >
                         <option value="">Todas</option>
                         <option v-for="item in unidades" :key="item.id" :value="item.id">{{ item.nome }}</option>
+                    </select>
+                </div>
+
+                <div class="min-w-36">
+                    <label for="filtro-tipo" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Tipo
+                    </label>
+                    <select
+                        id="filtro-tipo"
+                        v-model="tipo"
+                        name="tipo"
+                        class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                    >
+                        <option value="">Todos</option>
+                        <option v-for="item in tipos" :key="item.id" :value="item.id">{{ item.nome }}</option>
                     </select>
                 </div>
 
@@ -173,6 +206,7 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                         <thead class="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                             <tr>
                                 <th scope="col" class="px-5 py-3.5">Checklist</th>
+                                <th scope="col" class="px-5 py-3.5">Tipo</th>
                                 <th scope="col" class="px-5 py-3.5">Local</th>
                                 <th scope="col" class="px-5 py-3.5">Status</th>
                                 <th scope="col" class="px-5 py-3.5">Progresso</th>
@@ -196,6 +230,11 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                                     <p class="mt-1 text-xs text-slate-400">
                                         Criado por {{ checklist.user?.name ?? 'usuário removido' }}
                                     </p>
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-4">
+                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                                        {{ checklist.tipo_checklist?.nome ?? '—' }}
+                                    </span>
                                 </td>
                                 <td class="px-5 py-4">
                                     <p class="font-medium text-slate-700">{{ checklist.unidade?.nome ?? '—' }}</p>

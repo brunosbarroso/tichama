@@ -2,11 +2,12 @@
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import ChecklistForm from './ChecklistForm.vue';
-import type { AreaItem, ChecklistItem, UnidadeItem } from '@/types';
+import type { AreaItem, ChecklistItem, TipoChecklistItem, UnidadeItem } from '@/types';
 
 defineProps<{
     checklist: ChecklistItem;
     areas: AreaItem[];
+    tipos: TipoChecklistItem[];
     unidades: UnidadeItem[];
     setores: Array<{ id: number; nome: string }>;
 }>();
@@ -35,6 +36,7 @@ defineProps<{
         <ChecklistForm
             :checklist="checklist"
             :areas="areas"
+            :tipos="tipos"
             :unidades="unidades"
             :setores="setores"
             submit-label="Salvar alterações"

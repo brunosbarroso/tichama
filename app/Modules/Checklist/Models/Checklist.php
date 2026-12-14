@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'user_id',
     'area_id',
+    'tipo_checklist_id',
     'unidade_id',
     'setor_id',
     'titulo',
@@ -47,6 +48,14 @@ class Checklist extends Model
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
+    }
+
+    /**
+     * Tipo do checklist.
+     */
+    public function tipoChecklist(): BelongsTo
+    {
+        return $this->belongsTo(TipoChecklist::class);
     }
 
     /**

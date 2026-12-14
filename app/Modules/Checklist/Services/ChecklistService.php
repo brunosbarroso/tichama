@@ -5,6 +5,7 @@ namespace App\Modules\Checklist\Services;
 use App\Models\User;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Checklist\Models\Checklist;
+use App\Modules\Checklist\Models\TipoChecklist;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -16,9 +17,12 @@ class ChecklistService
     public function criarAPartirDeChamado(Chamado $chamado, User $user): Checklist
     {
         return DB::transaction(function () use ($chamado, $user) {
+            $tipo = TipoChecklist::firstOrCreate(['nome' => 'Acompanhamento de chamado']);
+
             $checklist = Checklist::create([
                 'user_id' => $user->id,
                 'area_id' => $chamado->area_id,
+                'tipo_checklist_id' => $tipo->id,
                 'unidade_id' => $chamado->unidade_id,
                 'setor_id' => $chamado->setor_id,
                 'titulo' => Str::limit('Checklist do chamado #'.$chamado->id.' — '.$chamado->titulo, 150, ''),

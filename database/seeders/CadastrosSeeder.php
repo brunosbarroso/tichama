@@ -7,6 +7,7 @@ use App\Models\Setor;
 use App\Models\Unidade;
 use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\Material;
+use App\Modules\Checklist\Models\TipoChecklist;
 use Illuminate\Database\Seeder;
 
 class CadastrosSeeder extends Seeder
@@ -92,6 +93,17 @@ class CadastrosSeeder extends Seeder
             foreach ($nomes as $nome) {
                 $area->definicoesProblemas()->firstOrCreate(['nome' => $nome]);
             }
+        }
+
+        $tiposChecklist = [
+            'Inspeção preventiva',
+            'Rotina diária',
+            'Manutenção corretiva',
+            'Acompanhamento de chamado',
+        ];
+
+        foreach ($tiposChecklist as $nome) {
+            TipoChecklist::firstOrCreate(['nome' => $nome]);
         }
 
         $this->seedAtivosDemo();

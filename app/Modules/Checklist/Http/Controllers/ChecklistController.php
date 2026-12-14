@@ -9,6 +9,7 @@ use App\Models\Unidade;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Checklist\Http\Requests\ChecklistRequest;
 use App\Modules\Checklist\Models\Checklist;
+use App\Modules\Checklist\Models\TipoChecklist;
 use App\Modules\Checklist\Services\ChecklistService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,11 +26,13 @@ class ChecklistController extends Controller
     public function index(Request $request): InertiaResponse
     {
         $unidades = Unidade::orderBy('nome')->get(['id', 'nome']);
+        $tipos = TipoChecklist::orderBy('nome')->get(['id', 'nome']);
         $unidadeFiltro = $request->integer('unidade') ?: null;
+        $tipoFiltro = $request->integer('tipo') ?: null;
         $statusFiltro = trim((string) $request->input('status', ''));
         $buscaFiltro = trim((string) $request->input('q', ''));
 
-        $checklists = Checklist::with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome', 'user:id,name,username'])
+        $checklists = Checklist::with(['area:id,nome', 'tipoChecklist:id,nome', 'unidade:id,nome', 'setor:id,nome', 'user:id,name,username'])
             ->withCount([
                 'itens',
                 'itens as itens_concluidos_count' => fn ($query) => $query->where('concluido', true),
@@ -38,6 +41,10 @@ class ChecklistController extends Controller
             ->when(
                 $unidadeFiltro,
                 fn ($query, $unidadeId) => $query->where('unidade_id', $unidadeId),
+            )
+            ->when(
+                $tipoFiltro,
+                fn ($query, $tipoId) => $query->where('tipo_checklist_id', $tipoId),
             )
             ->when(
                 $statusFiltro !== '',
@@ -59,9 +66,11 @@ class ChecklistController extends Controller
         return Inertia::render('Checklists/Index', [
             'checklists' => $checklists,
             'unidades' => $unidades,
+            'tipos' => $tipos,
             'filtros' => [
                 'q' => $buscaFiltro,
                 'unidade' => $unidadeFiltro,
+                'tipo' => $tipoFiltro,
                 'status' => $statusFiltro,
             ],
         ]);
@@ -113,6 +122,7 @@ class ChecklistController extends Controller
     {
         $checklist->load([
             'area:id,nome',
+            'tipoChecklist:id,nome',
             'unidade:id,nome',
             'setor:id,nome',
             'user:id,name,username',
@@ -248,6 +258,7 @@ class ChecklistController extends Controller
 
         return [
             'areas' => Area::orderBy('nome')->get(['id', 'nome']),
+            'tipos' => TipoChecklist::orderBy('nome')->get(['id', 'nome']),
             'unidades' => Unidade::orderBy('nome')->get(['id', 'nome']),
             'setores' => filled($unidadeId)
                 ? Setor::where('unidade_id', $unidadeId)->orderBy('nome')->get(['id', 'nome'])

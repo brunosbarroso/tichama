@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
                     <Link
                         v-if="pode('checklists')"
                         href="/checklists"
-                        :class="[navLink, rotaAtiva('checklists.*') ? navActive : navIdle]"
+                        :class="[navLink, rotaAtiva('checklists.*', 'tipos-checklists.*') ? navActive : navIdle]"
                     >
                         Checklists
                     </Link>

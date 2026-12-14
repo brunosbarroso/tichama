@@ -107,6 +107,9 @@ function removerChecklist(): void {
                         {{ statusChecklistLabel(checklist.status) }}
                     </span>
                     <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        {{ checklist.tipo_checklist?.nome ?? '—' }}
+                    </span>
+                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {{ checklist.area?.nome ?? '—' }}
                     </span>
                 </div>
@@ -299,6 +302,10 @@ function removerChecklist(): void {
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Informações</h2>
                     </div>
                     <dl class="divide-y divide-slate-100 text-sm">
+                        <div class="flex items-center justify-between gap-4 px-5 py-3.5">
+                            <dt class="text-slate-500">Tipo</dt>
+                            <dd class="font-semibold text-slate-900">{{ checklist.tipo_checklist?.nome ?? '—' }}</dd>
+                        </div>
                         <div class="flex items-center justify-between gap-4 px-5 py-3.5">
                             <dt class="text-slate-500">Unidade</dt>
                             <dd class="font-semibold text-slate-900">{{ checklist.unidade?.nome ?? '—' }}</dd>

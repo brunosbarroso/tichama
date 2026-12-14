@@ -3,7 +3,7 @@ import { ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import FieldError from '@/Components/FieldError.vue';
 import { CHECKLIST_STATUSES } from '@/utils/formatters';
-import type { AreaItem, ChecklistItem, UnidadeItem } from '@/types';
+import type { AreaItem, ChecklistItem, TipoChecklistItem, UnidadeItem } from '@/types';
 
 interface SimpleOption {
     id: number;
@@ -14,6 +14,7 @@ const props = withDefaults(
     defineProps<{
         checklist?: ChecklistItem | null;
         areas: AreaItem[];
+        tipos: TipoChecklistItem[];
         unidades: UnidadeItem[];
         setores: SimpleOption[];
         submitLabel: string;
@@ -29,6 +30,7 @@ const props = withDefaults(
 
 const form = useForm({
     area_id: props.checklist?.area_id ?? ('' as number | ''),
+    tipo_checklist_id: props.checklist?.tipo_checklist_id ?? ('' as number | ''),
     unidade_id: props.checklist?.unidade_id ?? ('' as number | ''),
     setor_id: props.checklist?.setor_id ?? ('' as number | ''),
     titulo: props.checklist?.titulo ?? '',
@@ -170,7 +172,7 @@ function submit(): void {
             </div>
 
             <div class="grid gap-5 p-6 sm:grid-cols-2">
-                <div :class="mostrarStatus ? '' : 'sm:col-span-2'">
+                <div :class="mostrarStatus ? 'sm:col-span-2' : ''">
                     <label for="titulo" class="mb-2 block text-sm font-semibold text-slate-700">
                         Título <span class="text-red-500">*</span>
                     </label>
@@ -186,6 +188,28 @@ function submit(): void {
                         :class="form.errors.titulo ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <FieldError :message="form.errors.titulo" />
+                </div>
+
+                <div>
+                    <label for="tipo_checklist_id" class="mb-2 block text-sm font-semibold text-slate-700">
+                        Tipo <span class="text-red-500">*</span>
+                    </label>
+                    <select
+                        id="tipo_checklist_id"
+                        v-model="form.tipo_checklist_id"
+                        name="tipo_checklist_id"
+                        required
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        :class="form.errors.tipo_checklist_id ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
+                    >
+                        <option value="">Selecione o tipo</option>
+                        <option v-for="tipo in tipos" :key="tipo.id" :value="tipo.id">{{ tipo.nome }}</option>
+                    </select>
+                    <FieldError :message="form.errors.tipo_checklist_id" />
+                    <p class="mt-1.5 text-xs text-slate-400">
+                        Classifique o checklist.
+                        <Link href="/tipos-checklists/create" class="font-medium text-brand hover:underline">Cadastre um novo tipo</Link>.
+                    </p>
                 </div>
 
                 <div v-if="mostrarStatus">

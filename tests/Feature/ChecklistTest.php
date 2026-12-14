@@ -8,6 +8,7 @@ use App\Models\Unidade;
 use App\Models\User;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Checklist\Models\Checklist;
+use App\Modules\Checklist\Models\TipoChecklist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -21,6 +22,8 @@ class ChecklistTest extends TestCase
 
     protected Area $area;
 
+    protected TipoChecklist $tipoChecklist;
+
     protected Unidade $unidade;
 
     protected Setor $setor;
@@ -30,6 +33,7 @@ class ChecklistTest extends TestCase
         parent::setUp();
 
         $this->area = Area::create(['nome' => 'TI', 'slug' => 'ti']);
+        $this->tipoChecklist = TipoChecklist::create(['nome' => 'Inspeção preventiva']);
         $this->unidade = Unidade::create(['nome' => 'HFM']);
         $this->setor = $this->unidade->setores()->create(['nome' => 'Pronto Socorro']);
         $this->tecnico = $this->criarUsuarioComPapel('tecnico');
@@ -54,6 +58,7 @@ class ChecklistTest extends TestCase
     {
         $response = $this->actingAs($this->tecnico)->post(route('checklists.store'), [
             'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'titulo' => 'Inspeção preventiva do ar-condicionado',
@@ -69,6 +74,7 @@ class ChecklistTest extends TestCase
             'id' => $checklist->id,
             'user_id' => $this->tecnico->id,
             'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'titulo' => 'Inspeção preventiva do ar-condicionado',
@@ -81,11 +87,27 @@ class ChecklistTest extends TestCase
         );
     }
 
+    public function test_checklist_requires_tipo_checklist(): void
+    {
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.store'), [
+                'area_id' => $this->area->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'titulo' => 'Checklist sem tipo',
+                'itens' => ['Item 1'],
+            ])
+            ->assertSessionHasErrors('tipo_checklist_id');
+
+        $this->assertDatabaseCount('checklists', 0);
+    }
+
     public function test_checklist_requires_at_least_one_item(): void
     {
         $this->actingAs($this->tecnico)
             ->post(route('checklists.store'), [
                 'area_id' => $this->area->id,
+                'tipo_checklist_id' => $this->tipoChecklist->id,
                 'unidade_id' => $this->unidade->id,
                 'setor_id' => $this->setor->id,
                 'titulo' => 'Checklist sem itens',
@@ -184,10 +206,12 @@ class ChecklistTest extends TestCase
     public function test_checklist_can_be_updated_and_removed(): void
     {
         $checklist = $this->criarChecklist(['Conferir filtro']);
+        $outroTipo = TipoChecklist::create(['nome' => 'Rotina diária']);
 
         $this->actingAs($this->tecnico)
             ->put(route('checklists.update', $checklist), [
                 'area_id' => $this->area->id,
+                'tipo_checklist_id' => $outroTipo->id,
                 'unidade_id' => $this->unidade->id,
                 'setor_id' => $this->setor->id,
                 'titulo' => 'Inspeção concluída',
@@ -198,6 +222,7 @@ class ChecklistTest extends TestCase
 
         $this->assertDatabaseHas('checklists', [
             'id' => $checklist->id,
+            'tipo_checklist_id' => $outroTipo->id,
             'titulo' => 'Inspeção concluída',
             'status' => 'concluido',
         ]);
@@ -222,9 +247,12 @@ class ChecklistTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Checklists/Index')
                 ->where('checklists.data.0.titulo', 'Inspeção de rotina')
+                ->where('checklists.data.0.tipo_checklist.nome', 'Inspeção preventiva')
                 ->has('unidades', 1)
+                ->has('tipos', 1)
                 ->where('filtros.q', '')
                 ->where('filtros.unidade', null)
+                ->where('filtros.tipo', null)
                 ->where('filtros.status', '')
             );
 
@@ -234,6 +262,7 @@ class ChecklistTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Checklists/Create')
                 ->has('areas', 1)
+                ->has('tipos', 1)
                 ->has('unidades', 1)
                 ->has('setores', 0)
             );
@@ -244,6 +273,7 @@ class ChecklistTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Checklists/Show')
                 ->where('checklist.id', $checklist->id)
+                ->where('checklist.tipo_checklist.nome', 'Inspeção preventiva')
                 ->where('checklist.itens.0.descricao', 'Conferir filtro')
                 ->where('checklist.chamados.0.titulo', 'Ar-condicionado com falha')
                 ->has('chamadosDisponiveis', 0)
@@ -255,7 +285,9 @@ class ChecklistTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Checklists/Edit')
                 ->where('checklist.id', $checklist->id)
+                ->where('checklist.tipo_checklist_id', $this->tipoChecklist->id)
                 ->has('areas', 1)
+                ->has('tipos', 1)
                 ->has('unidades', 1)
                 ->has('setores', 1)
             );
@@ -281,6 +313,7 @@ class ChecklistTest extends TestCase
     {
         $checklist = $this->tecnico->checklists()->create([
             'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
             'unidade_id' => $this->unidade->id,
             'setor_id' => $this->setor->id,
             'titulo' => 'Inspeção de rotina',

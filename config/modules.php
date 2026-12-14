@@ -27,7 +27,7 @@ return [
         'descricao' => 'Listas de verificação para inspeções, rotinas e acompanhamento de serviços.',
         'icone' => 'checklist',
         'home' => 'checklists.index',
-        'rotas' => ['checklists'],
+        'rotas' => ['checklists', 'tipos-checklists'],
     ],
 
 ];

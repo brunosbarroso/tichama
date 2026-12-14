@@ -65,9 +65,9 @@ return [
         'itens' => [
             'checklists' => [
                 'label' => 'Checklists',
-                'descricao' => 'Criar, editar e acompanhar checklists.',
+                'descricao' => 'Criar, editar e acompanhar checklists e tipos de checklist.',
                 'rota' => 'checklists.index',
-                'rotas' => ['checklists.*'],
+                'rotas' => ['checklists.*', 'tipos-checklists.*'],
                 'padrao' => ['super_admin', 'admin', 'panel_user', 'tecnico'],
             ],
         ],

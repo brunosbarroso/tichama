@@ -202,10 +202,18 @@ export interface ChecklistItemEntry {
     updated_at?: string;
 }
 
+export interface TipoChecklistItem {
+    id: number;
+    nome: string;
+    checklists_count?: number;
+    created_at?: string;
+}
+
 export interface ChecklistItem {
     id: number;
     user_id: number;
     area_id: number;
+    tipo_checklist_id: number;
     unidade_id: number;
     setor_id: number;
     titulo: string;
@@ -222,6 +230,7 @@ export interface ChecklistItem {
         username: string;
     } | null;
     area?: { id: number; nome: string };
+    tipo_checklist?: { id: number; nome: string };
     unidade?: { id: number; nome: string };
     setor?: { id: number; nome: string };
     itens?: ChecklistItemEntry[];

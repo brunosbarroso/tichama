@@ -27,6 +27,7 @@ class ChecklistRequest extends FormRequest
 
         return [
             'area_id' => ['required', 'integer', Rule::exists('areas', 'id')],
+            'tipo_checklist_id' => ['required', 'integer', Rule::exists('tipos_checklists', 'id')],
             'unidade_id' => ['required', 'integer', Rule::exists('unidades', 'id')],
             'setor_id' => [
                 'required',
@@ -52,6 +53,7 @@ class ChecklistRequest extends FormRequest
     {
         return [
             'area_id' => 'área',
+            'tipo_checklist_id' => 'tipo de checklist',
             'unidade_id' => 'unidade',
             'setor_id' => 'setor',
             'titulo' => 'título',

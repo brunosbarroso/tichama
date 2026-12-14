@@ -2,12 +2,17 @@
 
 use App\Modules\Checklist\Http\Controllers\ChecklistController;
 use App\Modules\Checklist\Http\Controllers\ChecklistItemController;
+use App\Modules\Checklist\Http\Controllers\TipoChecklistController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'modulo:checklist', 'acesso:checklists'])->group(function () {
     Route::get('/checklists', [ChecklistController::class, 'index'])->name('checklists.index');
     Route::get('/checklists/novo', [ChecklistController::class, 'create'])->name('checklists.create');
     Route::post('/checklists', [ChecklistController::class, 'store'])->name('checklists.store');
+
+    Route::resource('tipos-checklists', TipoChecklistController::class)
+        ->except('show')
+        ->parameters(['tipos-checklists' => 'tipoChecklist']);
 
     Route::get('/checklists/{checklist}/editar', [ChecklistController::class, 'edit'])->name('checklists.edit');
     Route::put('/checklists/{checklist}', [ChecklistController::class, 'update'])->name('checklists.update');
