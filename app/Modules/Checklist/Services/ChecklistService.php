@@ -50,7 +50,7 @@ class ChecklistService
             $checklist->loadMissing('itens');
 
             $listaItens = $checklist->itens
-                ->map(fn ($item) => '- '.$item->descricao)
+                ->map(fn ($item) => '- '.$item->descricao.($item->observacao ? ' ('.$item->observacao.')' : ''))
                 ->implode("\n");
 
             $descricao = trim(

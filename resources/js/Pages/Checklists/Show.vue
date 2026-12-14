@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, reactive, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FieldError from '@/Components/FieldError.vue';
@@ -11,7 +11,7 @@ import {
     statusChecklistClasses,
     statusChecklistLabel,
 } from '@/utils/formatters';
-import type { ChamadoItem, ChecklistItem, ChecklistItemEntry } from '@/types';
+import type { ChamadoItem, ChecklistItem, ChecklistItemEntry, ChecklistItemStatus } from '@/types';
 
 const props = defineProps<{
     checklist: ChecklistItem;
@@ -22,9 +22,24 @@ const { pode } = usePermissions();
 
 const itens = computed(() => props.checklist.itens ?? []);
 const totalItens = computed(() => itens.value.length);
-const itensConcluidos = computed(() => itens.value.filter((item) => item.concluido).length);
+const itensConcluidos = computed(() => itens.value.filter((item) => statusItem(item) === 'concluido').length);
+const itensEmExecucao = computed(() => itens.value.filter((item) => statusItem(item) === 'em_execucao').length);
+const itensEmAlerta = computed(() => itens.value.filter((item) => statusItem(item) === 'alerta').length);
 const progresso = computed(() =>
     totalItens.value > 0 ? Math.round((itensConcluidos.value / totalItens.value) * 100) : 0,
+);
+
+const observacoes = reactive<Record<number, string>>({});
+const salvandoObservacao = reactive<Record<number, boolean>>({});
+
+watch(
+    () => props.checklist.itens,
+    (lista) => {
+        for (const item of lista ?? []) {
+            observacoes[item.id] = item.observacao ?? '';
+        }
+    },
+    { immediate: true, deep: true },
 );
 
 const novoItemForm = useForm({
@@ -35,11 +50,53 @@ const vincularForm = useForm({
     chamado_id: '' as number | '',
 });
 
-function alternarItem(item: ChecklistItemEntry): void {
+function statusItem(item: ChecklistItemEntry): ChecklistItemStatus {
+    return item.status ?? (item.concluido ? 'concluido' : 'pendente');
+}
+
+function observacaoAlterada(item: ChecklistItemEntry): boolean {
+    return (observacoes[item.id] ?? '').trim() !== (item.observacao ?? '').trim();
+}
+
+function focarObservacao(itemId: number): void {
+    nextTick(() => {
+        const input = document.getElementById(`observacao-item-${itemId}`) as HTMLInputElement | null;
+        input?.focus();
+    });
+}
+
+function definirStatusItem(item: ChecklistItemEntry, alvo: 'concluido' | 'em_execucao' | 'alerta'): void {
+    const atual = statusItem(item);
+    const proximoStatus: ChecklistItemStatus = atual === alvo ? 'pendente' : alvo;
+    const payload: Record<string, string | null> = { status: proximoStatus };
+
+    if (observacaoAlterada(item)) {
+        payload.observacao = (observacoes[item.id] ?? '').trim() || null;
+    }
+
+    router.patch(`/checklists/${props.checklist.id}/itens/${item.id}`, payload, {
+        preserveScroll: true,
+        onSuccess: () => {
+            if ((proximoStatus === 'em_execucao' || proximoStatus === 'alerta') && !(observacoes[item.id] ?? '').trim()) {
+                focarObservacao(item.id);
+            }
+        },
+    });
+}
+
+function salvarObservacao(item: ChecklistItemEntry): void {
     router.patch(
         `/checklists/${props.checklist.id}/itens/${item.id}`,
-        { concluido: !item.concluido },
-        { preserveScroll: true },
+        { observacao: observacoes[item.id] ?? '' },
+        {
+            preserveScroll: true,
+            onStart: () => {
+                salvandoObservacao[item.id] = true;
+            },
+            onFinish: () => {
+                salvandoObservacao[item.id] = false;
+            },
+        },
     );
 }
 
@@ -149,6 +206,12 @@ function removerChecklist(): void {
                             <p class="mt-1 text-xs text-slate-400">
                                 {{ itensConcluidos }} de {{ totalItens }}
                                 {{ totalItens === 1 ? 'item concluído' : 'itens concluídos' }}
+                                <template v-if="itensEmExecucao > 0">
+                                    · <span class="font-medium text-amber-600">{{ itensEmExecucao }} em execução</span>
+                                </template>
+                                <template v-if="itensEmAlerta > 0">
+                                    · <span class="font-medium text-red-600">{{ itensEmAlerta }} em alerta</span>
+                                </template>
                             </p>
                         </div>
 
@@ -164,40 +227,149 @@ function removerChecklist(): void {
                         Nenhum item cadastrado ainda. Adicione o primeiro item abaixo.
                     </p>
                     <ul v-else class="divide-y divide-slate-100">
-                        <li v-for="item in itens" :key="item.id" class="flex items-center gap-3 px-6 py-3.5">
-                            <button
-                                type="button"
-                                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-brand/10"
-                                :class="
-                                    item.concluido
-                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-600'
-                                        : 'border-slate-200 bg-white text-slate-300 hover:border-brand/40 hover:text-brand'
-                                "
-                                :title="item.concluido ? 'Reabrir item' : 'Concluir item'"
-                                @click="alternarItem(item)"
-                            >
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                                </svg>
-                            </button>
+                        <li
+                            v-for="item in itens"
+                            :key="item.id"
+                            class="px-6 py-4 transition"
+                            :class="{
+                                'bg-red-50/30': statusItem(item) === 'alerta',
+                                'bg-amber-50/30': statusItem(item) === 'em_execucao',
+                            }"
+                        >
+                            <div class="flex items-start gap-3">
+                                <div class="flex shrink-0 items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-emerald-500/15"
+                                        :class="
+                                            statusItem(item) === 'concluido'
+                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-600'
+                                                : 'border-slate-200 bg-white text-slate-300 hover:border-emerald-300 hover:text-emerald-600'
+                                        "
+                                        :title="statusItem(item) === 'concluido' ? 'Reabrir item' : 'Concluir item'"
+                                        :aria-label="statusItem(item) === 'concluido' ? 'Reabrir item' : 'Concluir item'"
+                                        @click="definirStatusItem(item, 'concluido')"
+                                    >
+                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                        </svg>
+                                    </button>
 
-                            <p
-                                class="min-w-0 flex-1 text-sm"
-                                :class="item.concluido ? 'text-slate-400 line-through' : 'text-slate-700'"
-                            >
-                                {{ item.descricao }}
-                            </p>
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-amber-500/15"
+                                        :class="
+                                            statusItem(item) === 'em_execucao'
+                                                ? 'border-amber-200 bg-amber-50 text-amber-600'
+                                                : 'border-slate-200 bg-white text-slate-300 hover:border-amber-300 hover:text-amber-600'
+                                        "
+                                        :title="
+                                            statusItem(item) === 'em_execucao'
+                                                ? 'Remover status em execução'
+                                                : 'Marcar como em execução / aguardando'
+                                        "
+                                        :aria-label="
+                                            statusItem(item) === 'em_execucao'
+                                                ? 'Remover status em execução'
+                                                : 'Marcar como em execução / aguardando'
+                                        "
+                                        @click="definirStatusItem(item, 'em_execucao')"
+                                    >
+                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                        </svg>
+                                    </button>
 
-                            <button
-                                type="button"
-                                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-red-50 hover:text-red-600"
-                                title="Remover item"
-                                @click="removerItem(item)"
-                            >
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                                </svg>
-                            </button>
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-red-500/15"
+                                        :class="
+                                            statusItem(item) === 'alerta'
+                                                ? 'border-red-200 bg-red-50 text-red-600'
+                                                : 'border-slate-200 bg-white text-slate-300 hover:border-red-300 hover:text-red-600'
+                                        "
+                                        :title="statusItem(item) === 'alerta' ? 'Remover alerta' : 'Definir alerta'"
+                                        :aria-label="statusItem(item) === 'alerta' ? 'Remover alerta' : 'Definir alerta'"
+                                        @click="definirStatusItem(item, 'alerta')"
+                                    >
+                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <div class="min-w-0 flex-1 pt-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p
+                                            class="text-sm"
+                                            :class="
+                                                statusItem(item) === 'concluido'
+                                                    ? 'text-slate-400 line-through'
+                                                    : statusItem(item) === 'alerta' || statusItem(item) === 'em_execucao'
+                                                      ? 'font-medium text-slate-800'
+                                                      : 'text-slate-700'
+                                            "
+                                        >
+                                            {{ item.descricao }}
+                                        </p>
+
+                                        <span
+                                            v-if="statusItem(item) === 'em_execucao'"
+                                            class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                                        >
+                                            Em execução / Aguardando
+                                        </span>
+                                        <span
+                                            v-else-if="statusItem(item) === 'alerta'"
+                                            class="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+                                        >
+                                            Alerta
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-red-50 hover:text-red-600"
+                                    title="Remover item"
+                                    aria-label="Remover item"
+                                    @click="removerItem(item)"
+                                >
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <form class="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[7.25rem]" @submit.prevent="salvarObservacao(item)">
+                                <label :for="`observacao-item-${item.id}`" class="sr-only">Observação do item</label>
+                                <input
+                                    :id="`observacao-item-${item.id}`"
+                                    v-model="observacoes[item.id]"
+                                    type="text"
+                                    maxlength="2000"
+                                    :placeholder="
+                                        statusItem(item) === 'em_execucao'
+                                            ? 'Descreva o que está em execução ou aguardando...'
+                                            : statusItem(item) === 'alerta'
+                                              ? 'Descreva o motivo do alerta...'
+                                              : 'Observação do item (opcional)...'
+                                    "
+                                    class="block min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/10"
+                                >
+                                <button
+                                    type="submit"
+                                    :disabled="salvandoObservacao[item.id] || !observacaoAlterada(item)"
+                                    class="inline-flex cursor-pointer items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                                    :class="
+                                        observacaoAlterada(item)
+                                            ? 'border-brand bg-brand text-white hover:bg-brand-dark'
+                                            : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                                    "
+                                >
+                                    {{ salvandoObservacao[item.id] ? 'Salvando...' : 'Salvar' }}
+                                </button>
+                            </form>
                         </li>
                     </ul>
 

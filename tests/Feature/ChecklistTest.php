@@ -146,6 +146,61 @@ class ChecklistTest extends TestCase
         $this->assertDatabaseMissing('checklist_itens', ['id' => $item->id]);
     }
 
+    public function test_tecnico_can_set_item_alerta_em_execucao_and_observacao(): void
+    {
+        $checklist = $this->criarChecklist(['Conferir filtro']);
+        $item = $checklist->itens()->firstOrFail();
+
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item]), [
+                'status' => 'em_execucao',
+                'observacao' => 'Aguardando chegada do filtro novo.',
+            ])
+            ->assertRedirect();
+
+        $item->refresh();
+        $this->assertSame('em_execucao', $item->status);
+        $this->assertFalse($item->concluido);
+        $this->assertSame('Aguardando chegada do filtro novo.', $item->observacao);
+
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item]), [
+                'status' => 'alerta',
+                'observacao' => 'Equipamento apresentando ruído forte.',
+            ])
+            ->assertRedirect();
+
+        $item->refresh();
+        $this->assertSame('alerta', $item->status);
+        $this->assertFalse($item->concluido);
+        $this->assertSame('Equipamento apresentando ruído forte.', $item->observacao);
+
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item]), [
+                'status' => 'concluido',
+            ])
+            ->assertRedirect();
+
+        $item->refresh();
+        $this->assertSame('concluido', $item->status);
+        $this->assertTrue($item->concluido);
+        $this->assertSame(100, $checklist->fresh()->progresso());
+
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item]), [
+                'observacao' => '   ',
+            ])
+            ->assertRedirect();
+
+        $this->assertNull($item->fresh()->observacao);
+
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item]), [
+                'status' => 'invalido',
+            ])
+            ->assertSessionHasErrors('status');
+    }
+
     public function test_checklist_can_generate_a_chamado_and_keep_the_link(): void
     {
         $checklist = $this->criarChecklist(['Conferir filtro', 'Medir temperatura']);

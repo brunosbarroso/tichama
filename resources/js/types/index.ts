@@ -192,11 +192,15 @@ export interface ChecklistResumoItem {
     itens?: Array<{ id: number; concluido: boolean }>;
 }
 
+export type ChecklistItemStatus = 'pendente' | 'em_execucao' | 'alerta' | 'concluido';
+
 export interface ChecklistItemEntry {
     id: number;
     checklist_id: number;
     descricao: string;
     concluido: boolean;
+    status: ChecklistItemStatus;
+    observacao: string | null;
     ordem: number;
     created_at?: string;
     updated_at?: string;
