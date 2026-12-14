@@ -4,13 +4,12 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\Response;
 
 class DefinirModuloAtivo
 {
     /**
-     * Compartilha os módulos disponíveis e define o módulo ativo da sessão.
+     * Define e valida o módulo ativo da sessão conforme a rota acessada.
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -29,9 +28,6 @@ class DefinirModuloAtivo
             $moduloAtivo = $moduloDaRota;
             $request->session()->put('modulo_ativo', $moduloAtivo);
         }
-
-        View::share('modulosDisponiveis', $modulos);
-        View::share('moduloAtivo', $moduloAtivo);
 
         return $next($request);
     }

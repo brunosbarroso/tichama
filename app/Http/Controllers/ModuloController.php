@@ -6,7 +6,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class ModuloController extends Controller
 {
@@ -35,7 +34,7 @@ class ModuloController extends Controller
     /**
      * Ativa o módulo escolhido e redireciona para a página inicial dele.
      */
-    public function ativar(Request $request): RedirectResponse|SymfonyResponse
+    public function ativar(Request $request): RedirectResponse
     {
         $dados = $request->validate([
             'modulo' => ['required', 'string'],
@@ -53,13 +52,6 @@ class ModuloController extends Controller
         abort_if($rota === null, 403);
 
         $mensagem = 'Módulo '.config("modules.{$modulo}.label").' aberto.';
-
-        // Durante a migração incremental, módulos ainda em Blade recebem navegação HTTP completa.
-        if ($request->header('X-Inertia') && str_starts_with($rota, 'checklists.')) {
-            $request->session()->flash('success', $mensagem);
-
-            return Inertia::location(route($rota));
-        }
 
         return redirect()
             ->route($rota)

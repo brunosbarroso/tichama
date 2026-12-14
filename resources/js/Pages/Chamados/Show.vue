@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import AppLink from '@/Components/AppLink.vue';
 import { usePermissions } from '@/composables/usePermissions';
 import {
     formatDateTimeBR,
@@ -32,7 +31,7 @@ function historicoClasses(tipo: string): string {
 }
 
 function gerarChecklist(): void {
-    router.post(`/checklists/de-chamado/${props.chamado.id}`);
+    router.post(`/chamados/${props.chamado.id}/checklist`);
 }
 </script>
 
@@ -125,25 +124,23 @@ function gerarChecklist(): void {
                             class="flex flex-wrap items-center gap-3 px-6 py-3.5"
                         >
                             <div class="min-w-0 flex-1">
-                                <AppLink
+                                <Link
                                     :href="`/checklists/${checklist.id}`"
-                                    :inertia="false"
                                     class="font-semibold text-slate-900 hover:text-brand"
                                 >
                                     #{{ checklist.id }} · {{ checklist.titulo }}
-                                </AppLink>
+                                </Link>
                                 <p class="mt-0.5 text-xs text-slate-400">
                                     {{ statusChecklistLabel(checklist.status) }} ·
                                     {{ (checklist.itens ?? []).filter((i) => i.concluido).length }}/{{ (checklist.itens ?? []).length }} itens concluídos
                                 </p>
                             </div>
-                            <AppLink
+                            <Link
                                 :href="`/checklists/${checklist.id}`"
-                                :inertia="false"
                                 class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                             >
                                 Abrir
-                            </AppLink>
+                            </Link>
                         </li>
                     </ul>
                 </section>

@@ -188,8 +188,44 @@ export interface AtendimentoItem {
 export interface ChecklistResumoItem {
     id: number;
     titulo: string;
-    status: string;
+    status: 'aberto' | 'em_andamento' | 'concluido' | 'cancelado';
     itens?: Array<{ id: number; concluido: boolean }>;
+}
+
+export interface ChecklistItemEntry {
+    id: number;
+    checklist_id: number;
+    descricao: string;
+    concluido: boolean;
+    ordem: number;
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface ChecklistItem {
+    id: number;
+    user_id: number;
+    area_id: number;
+    unidade_id: number;
+    setor_id: number;
+    titulo: string;
+    descricao: string | null;
+    status: 'aberto' | 'em_andamento' | 'concluido' | 'cancelado';
+    created_at: string;
+    updated_at: string;
+    itens_count?: number;
+    itens_concluidos_count?: number;
+    chamados_count?: number;
+    user?: {
+        id: number;
+        name: string;
+        username: string;
+    } | null;
+    area?: { id: number; nome: string };
+    unidade?: { id: number; nome: string };
+    setor?: { id: number; nome: string };
+    itens?: ChecklistItemEntry[];
+    chamados?: ChamadoItem[];
 }
 
 export interface ChamadoItem {

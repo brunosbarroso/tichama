@@ -1,16 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
-import AppLink from '@/Components/AppLink.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import FlashBanner from '@/Components/FlashBanner.vue';
 import { usePermissions } from '@/composables/usePermissions';
-
-/**
- * Prefixos de rotas já migrados para Inertia.
- * Conforme cada módulo for migrado nas próximas fases, adicione o prefixo aqui
- * para trocar a navegação de <a> (Blade) para <Link> (SPA Inertia).
- */
-const INERTIA_MIGRATED_PREFIXES = new Set<string>(['dashboard', 'unidades', 'setores', 'areas', 'chamados', 'ativos', 'materiais', 'definicoes']);
 
 defineProps<{
     title?: string;
@@ -31,10 +23,6 @@ const dropdownIdle = 'font-medium text-slate-600 hover:bg-slate-50 hover:text-sl
 const temChamados = computed(() => podeQualquer(['chamados', 'atendimentos']));
 const temCadastros = computed(() => podeQualquer(['definicoes', 'unidades', 'setores', 'areas']));
 const cadastrosAtivo = computed(() => rotaAtiva('definicoes.*', 'unidades.*', 'setores.*', 'areas.*'));
-
-function usaInertia(prefixo: string): boolean {
-    return INERTIA_MIGRATED_PREFIXES.has(prefixo);
-}
 
 function trocarModulo(event: Event): void {
     const target = event.target as HTMLSelectElement;
@@ -74,54 +62,49 @@ onBeforeUnmount(() => {
     <div class="min-h-screen bg-brand-soft font-sans text-slate-900 antialiased">
         <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3 sm:px-8">
-                <AppLink href="/dashboard" :inertia="usaInertia('dashboard')" class="inline-flex items-center" aria-label="Tichama — painel">
+                <Link href="/dashboard" class="inline-flex items-center" aria-label="Tichama — painel">
                     <img src="/images/tichama-logo.svg" alt="Tichama" class="h-10 w-auto">
-                </AppLink>
+                </Link>
 
                 <nav class="order-3 flex w-full flex-wrap items-center gap-1 sm:order-2 sm:w-auto" aria-label="Navegação principal">
-                    <AppLink
+                    <Link
                         href="/dashboard"
-                        :inertia="usaInertia('dashboard')"
                         :class="[navLink, rotaAtiva('dashboard') ? navActive : navIdle]"
                     >
                         Painel
-                    </AppLink>
+                    </Link>
 
-                    <AppLink
+                    <Link
                         v-if="temChamados"
                         href="/chamados"
-                        :inertia="usaInertia('chamados')"
                         :class="[navLink, rotaAtiva('chamados.*', 'atendimentos.*') ? navActive : navIdle]"
                     >
                         Chamados
-                    </AppLink>
+                    </Link>
 
-                    <AppLink
+                    <Link
                         v-if="pode('ativos')"
                         href="/ativos"
-                        :inertia="usaInertia('ativos')"
                         :class="[navLink, rotaAtiva('ativos.*', 'tipos-ativos.*') ? navActive : navIdle]"
                     >
                         Ativos
-                    </AppLink>
+                    </Link>
 
-                    <AppLink
+                    <Link
                         v-if="pode('materiais')"
                         href="/materiais"
-                        :inertia="usaInertia('materiais')"
                         :class="[navLink, rotaAtiva('materiais.*') ? navActive : navIdle]"
                     >
                         Materiais
-                    </AppLink>
+                    </Link>
 
-                    <AppLink
+                    <Link
                         v-if="pode('checklists')"
                         href="/checklists"
-                        :inertia="usaInertia('checklists')"
                         :class="[navLink, rotaAtiva('checklists.*') ? navActive : navIdle]"
                     >
                         Checklists
-                    </AppLink>
+                    </Link>
 
                     <div v-if="temCadastros" ref="dropdownRef" class="relative shrink-0">
                         <button
@@ -148,42 +131,38 @@ onBeforeUnmount(() => {
                             v-show="cadastrosOpen"
                             class="absolute right-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10 sm:left-0 sm:right-auto"
                         >
-                            <AppLink
+                            <Link
                                 v-if="pode('definicoes')"
                                 href="/definicoes"
-                                :inertia="usaInertia('definicoes')"
                                 :class="[dropdownLink, rotaAtiva('definicoes.*') ? dropdownActive : dropdownIdle]"
                                 @click="cadastrosOpen = false"
                             >
                                 Definições
-                            </AppLink>
-                            <AppLink
+                            </Link>
+                            <Link
                                 v-if="pode('areas')"
                                 href="/areas"
-                                :inertia="usaInertia('areas')"
                                 :class="[dropdownLink, rotaAtiva('areas.*') ? dropdownActive : dropdownIdle]"
                                 @click="cadastrosOpen = false"
                             >
                                 Áreas
-                            </AppLink>
-                            <AppLink
+                            </Link>
+                            <Link
                                 v-if="pode('unidades')"
                                 href="/unidades"
-                                :inertia="usaInertia('unidades')"
                                 :class="[dropdownLink, rotaAtiva('unidades.*') ? dropdownActive : dropdownIdle]"
                                 @click="cadastrosOpen = false"
                             >
                                 Unidades
-                            </AppLink>
-                            <AppLink
+                            </Link>
+                            <Link
                                 v-if="pode('setores')"
                                 href="/setores"
-                                :inertia="usaInertia('setores')"
                                 :class="[dropdownLink, rotaAtiva('setores.*') ? dropdownActive : dropdownIdle]"
                                 @click="cadastrosOpen = false"
                             >
                                 Setores
-                            </AppLink>
+                            </Link>
                         </div>
                     </div>
                 </nav>

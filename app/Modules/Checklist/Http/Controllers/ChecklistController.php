@@ -10,45 +10,45 @@ use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Checklist\Http\Requests\ChecklistRequest;
 use App\Modules\Checklist\Models\Checklist;
 use App\Modules\Checklist\Services\ChecklistService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Inertia\Response as InertiaResponse;
 
 class ChecklistController extends Controller
 {
     /**
      * Lista os checklists cadastrados.
      */
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        $unidades = Unidade::orderBy('nome')->get();
+        $unidades = Unidade::orderBy('nome')->get(['id', 'nome']);
+        $unidadeFiltro = $request->integer('unidade') ?: null;
+        $statusFiltro = trim((string) $request->input('status', ''));
+        $buscaFiltro = trim((string) $request->input('q', ''));
 
-        $checklists = Checklist::with(['area', 'unidade', 'setor', 'user'])
+        $checklists = Checklist::with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome', 'user:id,name,username'])
             ->withCount([
                 'itens',
                 'itens as itens_concluidos_count' => fn ($query) => $query->where('concluido', true),
                 'chamados',
             ])
             ->when(
-                $request->integer('unidade'),
+                $unidadeFiltro,
                 fn ($query, $unidadeId) => $query->where('unidade_id', $unidadeId),
             )
             ->when(
-                filled($request->input('status')),
-                fn ($query) => $query->where('status', $request->input('status')),
+                $statusFiltro !== '',
+                fn ($query) => $query->where('status', $statusFiltro),
             )
             ->when(
-                filled($request->input('q')),
-                function ($query) use ($request) {
-                    $termo = trim((string) $request->input('q'));
-
-                    $query->where(function ($query) use ($termo) {
-                        $query->where('titulo', 'like', "%{$termo}%")
-                            ->orWhere('descricao', 'like', "%{$termo}%");
+                $buscaFiltro !== '',
+                function ($query) use ($buscaFiltro) {
+                    $query->where(function ($query) use ($buscaFiltro) {
+                        $query->where('titulo', 'like', "%{$buscaFiltro}%")
+                            ->orWhere('descricao', 'like', "%{$buscaFiltro}%");
                     });
                 },
             )
@@ -56,18 +56,23 @@ class ChecklistController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('checklist::checklists.index', compact('checklists', 'unidades'));
+        return Inertia::render('Checklists/Index', [
+            'checklists' => $checklists,
+            'unidades' => $unidades,
+            'filtros' => [
+                'q' => $buscaFiltro,
+                'unidade' => $unidadeFiltro,
+                'status' => $statusFiltro,
+            ],
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de checklist.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('checklist::checklists.create', [
-            'checklist' => null,
-            ...$this->dadosFormulario(),
-        ]);
+        return Inertia::render('Checklists/Create', $this->dadosFormulario());
     }
 
     /**
@@ -104,34 +109,37 @@ class ChecklistController extends Controller
     /**
      * Exibe os detalhes de um checklist.
      */
-    public function show(Checklist $checklist): View
+    public function show(Checklist $checklist): InertiaResponse
     {
         $checklist->load([
-            'area',
-            'unidade',
-            'setor',
-            'user',
+            'area:id,nome',
+            'unidade:id,nome',
+            'setor:id,nome',
+            'user:id,name,username',
             'itens',
-            'chamados.area',
-            'chamados.unidade',
+            'chamados.area:id,nome',
+            'chamados.unidade:id,nome',
         ]);
 
-        $chamadosDisponiveis = Chamado::with(['area', 'unidade', 'setor'])
+        $chamadosDisponiveis = Chamado::with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome'])
             ->where('unidade_id', $checklist->unidade_id)
             ->whereNotIn('id', $checklist->chamados->pluck('id'))
             ->latest()
             ->limit(50)
             ->get();
 
-        return view('checklist::checklists.show', compact('checklist', 'chamadosDisponiveis'));
+        return Inertia::render('Checklists/Show', [
+            'checklist' => $checklist,
+            'chamadosDisponiveis' => $chamadosDisponiveis,
+        ]);
     }
 
     /**
      * Exibe o formulário de edição de checklist.
      */
-    public function edit(Checklist $checklist): View
+    public function edit(Checklist $checklist): InertiaResponse
     {
-        return view('checklist::checklists.edit', [
+        return Inertia::render('Checklists/Edit', [
             'checklist' => $checklist,
             ...$this->dadosFormulario($checklist),
         ]);
@@ -219,21 +227,14 @@ class ChecklistController extends Controller
         Request $request,
         Chamado $chamado,
         ChecklistService $service,
-    ): RedirectResponse|SymfonyResponse {
+    ): RedirectResponse {
         abort_unless($request->user()->podeVisualizarChamado($chamado), 403);
 
         $checklist = $service->criarAPartirDeChamado($chamado, $request->user());
-        $mensagem = 'Checklist criado a partir do chamado.';
-
-        if ($request->header('X-Inertia')) {
-            $request->session()->flash('success', $mensagem);
-
-            return Inertia::location(route('checklists.show', $checklist));
-        }
 
         return redirect()
             ->route('checklists.show', $checklist)
-            ->with('success', $mensagem);
+            ->with('success', 'Checklist criado a partir do chamado.');
     }
 
     /**
@@ -243,23 +244,14 @@ class ChecklistController extends Controller
      */
     private function dadosFormulario(?Checklist $checklist = null): array
     {
-        $areas = Area::orderBy('nome')->get();
+        $unidadeId = old('unidade_id', $checklist?->unidade_id);
 
-        $unidades = Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
-            ->orderBy('nome')
-            ->get();
-
-        $unidadeSelecionada = old('unidade_id', $checklist?->unidade_id);
-        $setorSelecionado = old('setor_id', $checklist?->setor_id);
-
-        $setores = filled($unidadeSelecionada)
-            ? Setor::where('unidade_id', $unidadeSelecionada)->orderBy('nome')->get()
-            : collect();
-
-        if ($setorSelecionado && $setores->doesntContain('id', (int) $setorSelecionado)) {
-            $setorSelecionado = null;
-        }
-
-        return compact('areas', 'unidades', 'setores', 'unidadeSelecionada', 'setorSelecionado');
+        return [
+            'areas' => Area::orderBy('nome')->get(['id', 'nome']),
+            'unidades' => Unidade::orderBy('nome')->get(['id', 'nome']),
+            'setores' => filled($unidadeId)
+                ? Setor::where('unidade_id', $unidadeId)->orderBy('nome')->get(['id', 'nome'])
+                : collect(),
+        ];
     }
 }

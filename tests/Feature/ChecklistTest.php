@@ -219,23 +219,46 @@ class ChecklistTest extends TestCase
         $this->actingAs($this->tecnico)
             ->get(route('checklists.index'))
             ->assertOk()
-            ->assertSee('Inspeção de rotina');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Checklists/Index')
+                ->where('checklists.data.0.titulo', 'Inspeção de rotina')
+                ->has('unidades', 1)
+                ->where('filtros.q', '')
+                ->where('filtros.unidade', null)
+                ->where('filtros.status', '')
+            );
 
         $this->actingAs($this->tecnico)
             ->get(route('checklists.create'))
             ->assertOk()
-            ->assertSee('Novo checklist');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Checklists/Create')
+                ->has('areas', 1)
+                ->has('unidades', 1)
+                ->has('setores', 0)
+            );
 
         $this->actingAs($this->tecnico)
             ->get(route('checklists.show', $checklist))
             ->assertOk()
-            ->assertSee('Conferir filtro')
-            ->assertSee('Ar-condicionado com falha');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Checklists/Show')
+                ->where('checklist.id', $checklist->id)
+                ->where('checklist.itens.0.descricao', 'Conferir filtro')
+                ->where('checklist.chamados.0.titulo', 'Ar-condicionado com falha')
+                ->has('chamadosDisponiveis', 0)
+            );
 
         $this->actingAs($this->tecnico)
             ->get(route('checklists.edit', $checklist))
             ->assertOk()
-            ->assertSee('Editar checklist');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Checklists/Edit')
+                ->where('checklist.id', $checklist->id)
+                ->has('areas', 1)
+                ->has('unidades', 1)
+                ->has('setores', 1)
+            );
 
         $this->actingAs($this->tecnico)
             ->get(route('chamados.show', $chamado))

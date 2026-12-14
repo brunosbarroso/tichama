@@ -84,6 +84,7 @@ export const CHECKLIST_STATUSES: Record<string, string> = {
     aberto: 'Aberto',
     em_andamento: 'Em andamento',
     concluido: 'Concluído',
+    cancelado: 'Cancelado',
 };
 
 export function prioridadeLabel(prioridade: string): string {
@@ -128,4 +129,17 @@ export function propriedadeLabel(propriedade: string): string {
 
 export function statusChecklistLabel(status: string): string {
     return CHECKLIST_STATUSES[status] ?? status;
+}
+
+export function statusChecklistClasses(status: string): string {
+    switch (status) {
+        case 'em_andamento':
+            return 'bg-amber-50 text-amber-700 ring-amber-200';
+        case 'concluido':
+            return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+        case 'cancelado':
+            return 'bg-slate-100 text-slate-500 ring-slate-200';
+        default:
+            return 'bg-brand-light text-brand ring-blue-200';
+    }
 }

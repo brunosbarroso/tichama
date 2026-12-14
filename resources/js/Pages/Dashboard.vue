@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import AppLink from '@/Components/AppLink.vue';
 import { usePermissions } from '@/composables/usePermissions';
 
 const { user, pode, podeQualquer } = usePermissions();
@@ -51,21 +51,19 @@ const { user, pode, podeQualquer } = usePermissions();
                     Abra uma solicitação para TI, Ar Condicionado ou Manutenção e acompanhe o andamento.
                 </p>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                    <AppLink
+                    <Link
                         v-if="pode('chamados')"
                         href="/chamados/novo"
-                        :inertia="true"
                         class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
                     >
                         Abrir chamado
-                    </AppLink>
-                    <AppLink
+                    </Link>
+                    <Link
                         href="/chamados"
-                        :inertia="true"
                         class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                     >
                         Ver todos
-                    </AppLink>
+                    </Link>
                 </div>
             </div>
 
@@ -80,20 +78,18 @@ const { user, pode, podeQualquer } = usePermissions();
                     Monte listas de verificação e acompanhe inspeções e rotinas de serviço.
                 </p>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                    <AppLink
+                    <Link
                         href="/checklists/novo"
-                        :inertia="false"
                         class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
                     >
                         Novo checklist
-                    </AppLink>
-                    <AppLink
+                    </Link>
+                    <Link
                         href="/checklists"
-                        :inertia="false"
                         class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                     >
                         Ver todos
-                    </AppLink>
+                    </Link>
                 </div>
             </div>
 

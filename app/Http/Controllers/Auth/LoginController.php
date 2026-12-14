@@ -47,7 +47,7 @@ class LoginController extends Controller
         $redirect = redirect()->intended($this->destinoInicial($request->user()));
         $targetUrl = $redirect->getTargetUrl();
 
-        if ($request->header('X-Inertia') && ! $this->urlMigradaParaInertia($targetUrl)) {
+        if ($request->header('X-Inertia') && $this->ehDestinoExternoAoInertia($targetUrl)) {
             return Inertia::location($targetUrl);
         }
 
@@ -77,19 +77,13 @@ class LoginController extends Controller
     }
 
     /**
-     * Indica se a URL de destino já usa Inertia durante a migração incremental.
+     * Indica se a URL de destino aponta para fora do SPA Inertia (ex.: painel Filament).
      */
-    private function urlMigradaParaInertia(string $url): bool
+    private function ehDestinoExternoAoInertia(string $url): bool
     {
         $path = '/'.ltrim((string) parse_url($url, PHP_URL_PATH), '/');
 
-        foreach (['/dashboard', '/modulos', '/unidades', '/setores', '/areas', '/login', '/chamados', '/ativos', '/tipos-ativos', '/materiais', '/definicoes'] as $prefixo) {
-            if ($path === $prefixo || str_starts_with($path, $prefixo.'/')) {
-                return true;
-            }
-        }
-
-        return false;
+        return $path === '/admin' || str_starts_with($path, '/admin/');
     }
 
     /**
