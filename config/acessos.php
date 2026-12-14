@@ -77,6 +77,13 @@ return [
         'label' => 'Cadastros',
         'modulo' => null,
         'itens' => [
+            'areas' => [
+                'label' => 'Áreas',
+                'descricao' => 'Gerenciar as áreas de atendimento.',
+                'rota' => 'areas.index',
+                'rotas' => ['areas.*'],
+                'padrao' => ['super_admin', 'admin'],
+            ],
             'unidades' => [
                 'label' => 'Unidades',
                 'descricao' => 'Gerenciar as unidades de atendimento.',

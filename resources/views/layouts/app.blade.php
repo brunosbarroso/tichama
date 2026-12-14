@@ -21,13 +21,13 @@
         $dropdownLink = 'flex items-center px-4 py-2 text-sm transition';
         $dropdownActive = 'bg-brand-light font-semibold text-brand';
         $dropdownIdle = 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900';
-        $cadastrosAtivo = request()->routeIs('definicoes.*', 'unidades.*', 'setores.*');
+        $cadastrosAtivo = request()->routeIs('definicoes.*', 'unidades.*', 'setores.*', 'areas.*');
         $modulos = $modulosDisponiveis ?? config('modules', []);
         $moduloSelecionado = $moduloAtivo ?? array_key_first($modulos);
         $acessos = auth()->check() ? auth()->user()->acessosPermitidos() : [];
         $pode = fn (string $item): bool => array_key_exists($item, $acessos);
         $temChamados = $pode('chamados') || $pode('atendimentos');
-        $temCadastros = $pode('definicoes') || $pode('unidades') || $pode('setores');
+        $temCadastros = $pode('definicoes') || $pode('unidades') || $pode('setores') || $pode('areas');
     @endphp
 
     <div class="min-h-screen">
@@ -79,6 +79,11 @@
                                 @if ($pode('definicoes'))
                                     <a href="{{ route('definicoes.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('definicoes.*') ? $dropdownActive : $dropdownIdle }}">
                                         Definições
+                                    </a>
+                                @endif
+                                @if ($pode('areas'))
+                                    <a href="{{ route('areas.index') }}" class="{{ $dropdownLink }} {{ request()->routeIs('areas.*') ? $dropdownActive : $dropdownIdle }}">
+                                        Áreas
                                     </a>
                                 @endif
                                 @if ($pode('unidades'))

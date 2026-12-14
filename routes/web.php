@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AreaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ModuloController;
 use App\Http\Controllers\SetorController;
@@ -22,6 +23,10 @@ Route::middleware('auth')->group(function () {
 
     // Consulta usada pelos formulários de chamado; disponível a qualquer usuário autenticado.
     Route::get('/unidades/{unidade}/setores', [SetorController::class, 'porUnidade'])->name('unidades.setores');
+
+    Route::middleware('acesso:areas')->group(function () {
+        Route::resource('areas', AreaController::class)->except('show');
+    });
 
     Route::middleware('acesso:unidades')->group(function () {
         Route::resource('unidades', UnidadeController::class)->except('show');
