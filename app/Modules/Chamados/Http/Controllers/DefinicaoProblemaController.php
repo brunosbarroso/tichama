@@ -6,41 +6,51 @@ use App\Http\Controllers\Controller;
 use App\Models\Area;
 use App\Modules\Chamados\Http\Requests\DefinicaoProblemaRequest;
 use App\Modules\Chamados\Models\DefinicaoProblema;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class DefinicaoProblemaController extends Controller
 {
     /**
      * Lista as definições de problema cadastradas.
      */
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areaFiltro = $request->integer('area') ?: null;
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        $definicoes = DefinicaoProblema::with('area')
+        $definicoes = DefinicaoProblema::with('area:id,nome')
             ->withCount('atendimentos')
             ->when(
-                $request->integer('area'),
+                $areaFiltro,
                 fn ($query, $areaId) => $query->where('area_id', $areaId),
             )
             ->orderBy('nome')
             ->paginate(15)
             ->withQueryString();
 
-        return view('chamados::definicoes.index', compact('definicoes', 'areas'));
+        return Inertia::render('Definicoes/Index', [
+            'definicoes' => $definicoes,
+            'areas' => $areas,
+            'filtros' => [
+                'area' => $areaFiltro,
+            ],
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de definição.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        return view('chamados::definicoes.create', compact('areas'));
+        return Inertia::render('Definicoes/Create', [
+            'areas' => $areas,
+        ]);
     }
 
     /**
@@ -58,11 +68,14 @@ class DefinicaoProblemaController extends Controller
     /**
      * Exibe o formulário de edição de definição.
      */
-    public function edit(DefinicaoProblema $definicao): View
+    public function edit(DefinicaoProblema $definicao): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        return view('chamados::definicoes.edit', compact('definicao', 'areas'));
+        return Inertia::render('Definicoes/Edit', [
+            'definicao' => $definicao,
+            'areas' => $areas,
+        ]);
     }
 
     /**

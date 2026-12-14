@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Checklist\Models\Checklist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -239,13 +240,18 @@ class ChecklistTest extends TestCase
         $this->actingAs($this->tecnico)
             ->get(route('chamados.show', $chamado))
             ->assertOk()
-            ->assertSee('Checklists vinculados')
-            ->assertSee('Inspeção de rotina');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Show')
+                ->where('chamado.checklists.0.titulo', 'Inspeção de rotina')
+            );
 
         $this->actingAs($this->tecnico)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Checklists');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->where('auth.user.acessos', fn ($acessos) => collect($acessos)->contains('checklists'))
+            );
     }
 
     private function criarChecklist(array $itens = ['Conferir filtro']): Checklist

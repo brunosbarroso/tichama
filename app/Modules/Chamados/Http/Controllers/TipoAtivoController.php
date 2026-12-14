@@ -6,41 +6,51 @@ use App\Http\Controllers\Controller;
 use App\Models\Area;
 use App\Modules\Chamados\Http\Requests\TipoAtivoRequest;
 use App\Modules\Chamados\Models\TipoAtivo;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class TipoAtivoController extends Controller
 {
     /**
      * Lista os tipos de ativo cadastrados.
      */
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areaFiltro = $request->integer('area') ?: null;
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        $tipos = TipoAtivo::with('area')
+        $tipos = TipoAtivo::with('area:id,nome')
             ->withCount('ativos')
             ->when(
-                $request->integer('area'),
+                $areaFiltro,
                 fn ($query, $areaId) => $query->where('area_id', $areaId),
             )
             ->orderBy('nome')
             ->paginate(15)
             ->withQueryString();
 
-        return view('chamados::tipos-ativos.index', compact('tipos', 'areas'));
+        return Inertia::render('TiposAtivos/Index', [
+            'tipos' => $tipos,
+            'areas' => $areas,
+            'filtros' => [
+                'area' => $areaFiltro,
+            ],
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de tipo de ativo.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        return view('chamados::tipos-ativos.create', compact('areas'));
+        return Inertia::render('TiposAtivos/Create', [
+            'areas' => $areas,
+        ]);
     }
 
     /**
@@ -58,11 +68,14 @@ class TipoAtivoController extends Controller
     /**
      * Exibe o formulário de edição de tipo de ativo.
      */
-    public function edit(TipoAtivo $tipoAtivo): View
+    public function edit(TipoAtivo $tipoAtivo): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        return view('chamados::tipos-ativos.edit', compact('tipoAtivo', 'areas'));
+        return Inertia::render('TiposAtivos/Edit', [
+            'tipoAtivo' => $tipoAtivo,
+            'areas' => $areas,
+        ]);
     }
 
     /**

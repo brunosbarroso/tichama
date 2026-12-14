@@ -13,6 +13,7 @@ use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\Material;
 use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -125,9 +126,11 @@ class AtendimentoTest extends TestCase
         $this->actingAs($this->tecnico)
             ->get(route('atendimentos.create', $this->chamado))
             ->assertOk()
-            ->assertSee('Registrar atendimento')
-            ->assertSee('Falha de hardware')
-            ->assertDontSee('Definição de outra área');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Atendimentos/Create')
+                ->has('definicoes', 1)
+                ->where('definicoes.0.nome', 'Falha de hardware')
+            );
     }
 
     public function test_tecnico_sees_recommended_materials_for_the_asset_type(): void
@@ -153,10 +156,13 @@ class AtendimentoTest extends TestCase
         $this->actingAs($this->tecnico)
             ->get(route('atendimentos.create', $this->chamado))
             ->assertOk()
-            ->assertSee('Toner')
-            ->assertSee('Recomendado')
-            ->assertSee('Os materiais recomendados para')
-            ->assertSee('Impressora');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Atendimentos/Create')
+                ->where('tipoAtivoId', $tipo->id)
+                ->where('chamado.ativo.tipo_ativo.nome', 'Impressora')
+                ->where('materiais.0.nome', 'Toner')
+                ->where('materiais.0.recomendado', true)
+            );
     }
 
     public function test_tecnico_can_register_attendance_and_conclude_the_chamado(): void
@@ -273,13 +279,14 @@ class AtendimentoTest extends TestCase
         $this->actingAs($this->solicitante)
             ->get(route('chamados.show', $this->chamado))
             ->assertOk()
-            ->assertSee('Atendimento realizado')
-            ->assertSee($this->tecnico->name)
-            ->assertSee('Falha de hardware')
-            ->assertSee('Computador sem sinal de energia.')
-            ->assertSee('Cabo de rede')
-            ->assertSee('Histórico do chamado')
-            ->assertSee('Técnico '.$this->tecnico->name.' cadastrado no chamado.');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Show')
+                ->where('chamado.atendimento.tecnico.name', $this->tecnico->name)
+                ->where('chamado.atendimento.definicao_problema.nome', 'Falha de hardware')
+                ->where('chamado.atendimento.descricao_situacao', 'Computador sem sinal de energia.')
+                ->where('chamado.atendimento.materiais.0.nome', 'Cabo de rede')
+                ->where('chamado.historicos.0.descricao', 'Técnico '.$this->tecnico->name.' cadastrado no chamado.')
+            );
     }
 
     /**

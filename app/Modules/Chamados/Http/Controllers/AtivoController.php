@@ -9,39 +9,47 @@ use App\Models\Unidade;
 use App\Modules\Chamados\Http\Requests\AtivoRequest;
 use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\TipoAtivo;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class AtivoController extends Controller
 {
     /**
      * Lista os ativos cadastrados.
      */
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        $areas = Area::orderBy('nome')->get();
+        $areaFiltro = $request->integer('area') ?: null;
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
-        $ativos = Ativo::with(['area', 'tipoAtivo', 'unidade', 'setor'])
+        $ativos = Ativo::with(['area:id,nome', 'tipoAtivo:id,nome', 'unidade:id,nome', 'setor:id,nome'])
             ->withCount('chamados')
             ->when(
-                $request->integer('area'),
+                $areaFiltro,
                 fn ($query, $areaId) => $query->where('area_id', $areaId),
             )
             ->orderBy('descricao')
             ->paginate(15)
             ->withQueryString();
 
-        return view('chamados::ativos.index', compact('ativos', 'areas'));
+        return Inertia::render('Ativos/Index', [
+            'ativos' => $ativos,
+            'areas' => $areas,
+            'filtros' => [
+                'area' => $areaFiltro,
+            ],
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de ativo.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('chamados::ativos.create', $this->dadosFormulario());
+        return Inertia::render('Ativos/Create', $this->dadosFormulario());
     }
 
     /**
@@ -59,9 +67,9 @@ class AtivoController extends Controller
     /**
      * Exibe o formulário de edição de ativo.
      */
-    public function edit(Ativo $ativo): View
+    public function edit(Ativo $ativo): InertiaResponse
     {
-        return view('chamados::ativos.edit', [
+        return Inertia::render('Ativos/Edit', [
             ...$this->dadosFormulario($ativo),
             'ativo' => $ativo,
         ]);
@@ -126,15 +134,13 @@ class AtivoController extends Controller
         $areaId = old('area_id', $ativo?->area_id);
 
         return [
-            'areas' => Area::orderBy('nome')->get(),
+            'areas' => Area::orderBy('nome')->get(['id', 'nome']),
             'tipos' => $areaId
-                ? TipoAtivo::where('area_id', $areaId)->orderBy('nome')->get()
+                ? TipoAtivo::where('area_id', $areaId)->orderBy('nome')->get(['id', 'nome'])
                 : collect(),
-            'unidades' => Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
-                ->orderBy('nome')
-                ->get(),
+            'unidades' => Unidade::orderBy('nome')->get(['id', 'nome']),
             'setores' => $unidadeId
-                ? Setor::where('unidade_id', $unidadeId)->orderBy('nome')->get()
+                ? Setor::where('unidade_id', $unidadeId)->orderBy('nome')->get(['id', 'nome'])
                 : collect(),
         ];
     }

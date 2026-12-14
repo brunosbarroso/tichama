@@ -4,29 +4,32 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UnidadeRequest;
 use App\Models\Unidade;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class UnidadeController extends Controller
 {
     /**
      * Lista as unidades cadastradas.
      */
-    public function index(): View
+    public function index(): InertiaResponse
     {
         $unidades = Unidade::withCount(['setores', 'chamados'])
             ->orderBy('nome')
             ->paginate(10);
 
-        return view('unidades.index', compact('unidades'));
+        return Inertia::render('Unidades/Index', [
+            'unidades' => $unidades,
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de unidade.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('unidades.create');
+        return Inertia::render('Unidades/Create');
     }
 
     /**
@@ -44,9 +47,11 @@ class UnidadeController extends Controller
     /**
      * Exibe o formulário de edição de unidade.
      */
-    public function edit(Unidade $unidade): View
+    public function edit(Unidade $unidade): InertiaResponse
     {
-        return view('unidades.edit', compact('unidade'));
+        return Inertia::render('Unidades/Edit', [
+            'unidade' => $unidade,
+        ]);
     }
 
     /**

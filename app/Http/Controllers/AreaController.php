@@ -4,30 +4,33 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AreaRequest;
 use App\Models\Area;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class AreaController extends Controller
 {
     /**
      * Lista as áreas cadastradas.
      */
-    public function index(): View
+    public function index(): InertiaResponse
     {
         $areas = Area::withCount(['chamados', 'ativos', 'tiposAtivos', 'definicoesProblemas', 'tecnicos'])
             ->orderBy('nome')
             ->paginate(10);
 
-        return view('areas.index', compact('areas'));
+        return Inertia::render('Areas/Index', [
+            'areas' => $areas,
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de área.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('areas.create');
+        return Inertia::render('Areas/Create');
     }
 
     /**
@@ -48,9 +51,11 @@ class AreaController extends Controller
     /**
      * Exibe o formulário de edição de área.
      */
-    public function edit(Area $area): View
+    public function edit(Area $area): InertiaResponse
     {
-        return view('areas.edit', compact('area'));
+        return Inertia::render('Areas/Edit', [
+            'area' => $area,
+        ]);
     }
 
     /**

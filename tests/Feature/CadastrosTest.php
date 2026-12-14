@@ -11,6 +11,7 @@ use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\Material;
 use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class CadastrosTest extends TestCase
@@ -413,8 +414,11 @@ class CadastrosTest extends TestCase
         $this->actingAs($this->user)
             ->get(route('materiais.index'))
             ->assertOk()
-            ->assertSee('Toner')
-            ->assertSee('Computador');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Materiais/Index')
+                ->where('materiais.data.0.nome', 'Toner')
+                ->where('materiais.data.0.tipos_ativos.0.nome', 'Computador')
+            );
     }
 
     public function test_material_rejects_an_unknown_asset_type(): void

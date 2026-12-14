@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Chamados\Models\DefinicaoProblema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -192,16 +193,22 @@ class ChamadoTest extends TestCase
         $this->actingAs($this->user)
             ->get(route('chamados.index'))
             ->assertOk()
-            ->assertSee('Chamado visível');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Index')
+                ->has('chamados.data', 1)
+                ->where('chamados.data.0.titulo', 'Chamado visível')
+            );
 
         $this->actingAs($this->user)
             ->get(route('chamados.show', $chamado))
             ->assertOk()
-            ->assertSee('Chamado visível')
-            ->assertSee('Pronto Socorro')
-            ->assertSee('Falha de hardware')
-            ->assertSee('Histórico do chamado')
-            ->assertSee('Chamado aberto por '.$this->user->name.'.');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Show')
+                ->where('chamado.titulo', 'Chamado visível')
+                ->where('chamado.setor.nome', 'Pronto Socorro')
+                ->where('chamado.definicao_problema.nome', 'Falha de hardware')
+                ->where('chamado.historicos.0.descricao', 'Chamado aberto por '.$this->user->name.'.')
+            );
     }
 
     public function test_usuario_role_can_open_chamado_for_own_unidade_and_setor(): void
@@ -338,25 +345,33 @@ class ChamadoTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('chamados.create'))
             ->assertOk()
-            ->assertSee('value="'.$this->unidade->id.'" selected', false)
-            ->assertSee('value="'.$this->setor->id.'" selected', false)
-            ->assertSee('Definida pelo seu cadastro de usuário.')
-            ->assertSee('Definido pelo seu cadastro de usuário.')
-            ->assertDontSee('Filial');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Create')
+                ->where('ehUsuarioRestrito', true)
+                ->where('unidadeSelecionada', $this->unidade->id)
+                ->where('setorSelecionado', $this->setor->id)
+                ->has('unidades', 1)
+                ->where('unidades.0.nome', 'HFM')
+            );
     }
 
     public function test_create_page_prefills_own_local_but_lists_all_unidades_for_tecnico(): void
     {
-        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        Unidade::create(['nome' => 'Filial']);
 
         $tecnico = $this->criarUsuarioComPapel('tecnico');
 
         $this->actingAs($tecnico)
             ->get(route('chamados.create'))
             ->assertOk()
-            ->assertSee('value="'.$this->unidade->id.'" selected', false)
-            ->assertSee('value="'.$this->setor->id.'" selected', false)
-            ->assertSee('Filial');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Create')
+                ->where('ehUsuarioRestrito', false)
+                ->where('unidadeSelecionada', $this->unidade->id)
+                ->where('setorSelecionado', $this->setor->id)
+                ->has('unidades', 2)
+                ->where('unidades.0.nome', 'Filial')
+            );
     }
 
     public function test_usuario_role_sees_only_chamados_from_marked_unidades(): void
@@ -374,8 +389,11 @@ class ChamadoTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('chamados.index'))
             ->assertOk()
-            ->assertSee('Chamado da filial')
-            ->assertDontSee('Chamado do HFM');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Index')
+                ->has('chamados.data', 1)
+                ->where('chamados.data.0.titulo', 'Chamado da filial')
+            );
 
         $this->actingAs($usuario)
             ->get(route('chamados.show', $chamadoVisivel))
@@ -400,8 +418,11 @@ class ChamadoTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('chamados.index'))
             ->assertOk()
-            ->assertSee('Chamado do HFM')
-            ->assertDontSee('Chamado da filial');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Index')
+                ->has('chamados.data', 1)
+                ->where('chamados.data.0.titulo', 'Chamado do HFM')
+            );
 
         $this->actingAs($usuario)
             ->get(route('chamados.show', $chamadoProprio))
@@ -424,7 +445,11 @@ class ChamadoTest extends TestCase
         $this->actingAs($usuario)
             ->get(route('chamados.index'))
             ->assertOk()
-            ->assertSee('Chamado próprio');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Index')
+                ->has('chamados.data', 1)
+                ->where('chamados.data.0.titulo', 'Chamado próprio')
+            );
 
         $this->actingAs($usuario)
             ->get(route('chamados.show', $chamado))
@@ -444,7 +469,11 @@ class ChamadoTest extends TestCase
         $this->actingAs($tecnico)
             ->get(route('chamados.index'))
             ->assertOk()
-            ->assertSee('Chamado da filial');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Index')
+                ->has('chamados.data', 1)
+                ->where('chamados.data.0.titulo', 'Chamado da filial')
+            );
 
         $this->actingAs($tecnico)
             ->get(route('chamados.show', $chamado))

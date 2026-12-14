@@ -6,30 +6,33 @@ use App\Http\Controllers\Controller;
 use App\Models\Area;
 use App\Modules\Chamados\Http\Requests\MaterialRequest;
 use App\Modules\Chamados\Models\Material;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class MaterialController extends Controller
 {
     /**
      * Lista os materiais cadastrados.
      */
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        $materiais = Material::with('tiposAtivos.area')
+        $materiais = Material::with('tiposAtivos.area:id,nome')
             ->withCount('atendimentos')
             ->orderBy('nome')
             ->paginate(15);
 
-        return view('chamados::materiais.index', compact('materiais'));
+        return Inertia::render('Materiais/Index', [
+            'materiais' => $materiais,
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de material.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('chamados::materiais.create', $this->dadosFormulario());
+        return Inertia::render('Materiais/Create', $this->dadosFormulario());
     }
 
     /**
@@ -52,9 +55,9 @@ class MaterialController extends Controller
     /**
      * Exibe o formulário de edição de material.
      */
-    public function edit(Material $material): View
+    public function edit(Material $material): InertiaResponse
     {
-        return view('chamados::materiais.edit', [
+        return Inertia::render('Materiais/Edit', [
             ...$this->dadosFormulario($material),
             'material' => $material,
         ]);
@@ -100,14 +103,16 @@ class MaterialController extends Controller
      */
     private function dadosFormulario(?Material $material = null): array
     {
+        $selecionados = old(
+            'tipos_ativos',
+            $material?->tiposAtivos()->pluck('tipos_ativos.id')->all() ?? [],
+        );
+
         return [
-            'areas' => Area::with(['tiposAtivos' => fn ($query) => $query->orderBy('nome')])
+            'areas' => Area::with(['tiposAtivos' => fn ($query) => $query->orderBy('nome')->select(['id', 'area_id', 'nome'])])
                 ->orderBy('nome')
-                ->get(),
-            'tiposSelecionados' => old(
-                'tipos_ativos',
-                $material?->tiposAtivos()->pluck('tipos_ativos.id')->all() ?? [],
-            ),
+                ->get(['id', 'nome']),
+            'tiposSelecionados' => array_values(array_map('intval', (array) $selecionados)),
         ];
     }
 }

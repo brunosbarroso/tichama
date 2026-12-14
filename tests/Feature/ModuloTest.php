@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -65,8 +66,11 @@ class ModuloTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee('modulo-selecionado')
-            ->assertDontSee('Escolha um módulo para começar');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->has('modulos.disponiveis', 1)
+                ->where('modulos.disponiveis.0.key', 'checklist')
+            );
     }
 
     public function test_explicit_modules_override_role_access(): void
@@ -103,7 +107,10 @@ class ModuloTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('modulo-selecionado');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->has('modulos.disponiveis', 2)
+            );
     }
 
     public function test_unknown_module_keys_are_ignored(): void
@@ -123,9 +130,12 @@ class ModuloTest extends TestCase
         $this->actingAs($user)
             ->get(route('modulos.selecionar'))
             ->assertOk()
-            ->assertSee('Escolha um módulo para começar')
-            ->assertSee('Chamados')
-            ->assertSee('Checklists');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Modulos/Selecionar')
+                ->has('modulos', 2)
+                ->where('modulos.0.label', 'Chamados')
+                ->where('modulos.1.label', 'Checklists')
+            );
     }
 
     public function test_user_can_switch_to_a_permitted_module(): void

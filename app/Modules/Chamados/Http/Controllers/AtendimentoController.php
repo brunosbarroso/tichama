@@ -7,17 +7,18 @@ use App\Modules\Chamados\Http\Requests\AtendimentoRequest;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\Material;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class AtendimentoController extends Controller
 {
     /**
      * Exibe a tela do técnico para registrar o atendimento.
      */
-    public function create(Request $request, Chamado $chamado): View|RedirectResponse
+    public function create(Request $request, Chamado $chamado): InertiaResponse|RedirectResponse
     {
         abort_unless($chamado->podeSerAtendidoPor($request->user()), 403);
 
@@ -31,18 +32,31 @@ class AtendimentoController extends Controller
 
         $definicoes = DefinicaoProblema::where('area_id', $chamado->area_id)
             ->orderBy('nome')
-            ->get();
+            ->get(['id', 'area_id', 'nome']);
 
         $tipoAtivoId = $chamado->ativo?->tipo_ativo_id;
 
-        $materiais = Material::with('tiposAtivos')
+        $materiais = Material::with('tiposAtivos:id')
             ->orderBy('nome')
             ->get()
             ->sortByDesc(fn (Material $material) => $tipoAtivoId !== null
                 && $material->tiposAtivos->contains('id', $tipoAtivoId))
-            ->values();
+            ->values()
+            ->map(fn (Material $material) => [
+                'id' => $material->id,
+                'nome' => $material->nome,
+                'unidade_medida' => $material->unidade_medida,
+                'descricao' => $material->descricao,
+                'recomendado' => $tipoAtivoId !== null && $material->tiposAtivos->contains('id', $tipoAtivoId),
+            ]);
 
-        return view('chamados::atendimentos.create', compact('chamado', 'definicoes', 'materiais', 'tipoAtivoId'));
+        return Inertia::render('Atendimentos/Create', [
+            'chamado' => $chamado,
+            'definicoes' => $definicoes,
+            'materiais' => $materiais,
+            'tipoAtivoId' => $tipoAtivoId,
+            'tecnicoAreaNome' => $request->user()->area?->nome,
+        ]);
     }
 
     /**

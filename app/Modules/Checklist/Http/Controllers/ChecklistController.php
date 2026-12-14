@@ -15,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class ChecklistController extends Controller
 {
@@ -217,14 +219,21 @@ class ChecklistController extends Controller
         Request $request,
         Chamado $chamado,
         ChecklistService $service,
-    ): RedirectResponse {
+    ): RedirectResponse|SymfonyResponse {
         abort_unless($request->user()->podeVisualizarChamado($chamado), 403);
 
         $checklist = $service->criarAPartirDeChamado($chamado, $request->user());
+        $mensagem = 'Checklist criado a partir do chamado.';
+
+        if ($request->header('X-Inertia')) {
+            $request->session()->flash('success', $mensagem);
+
+            return Inertia::location(route('checklists.show', $checklist));
+        }
 
         return redirect()
             ->route('checklists.show', $checklist)
-            ->with('success', 'Checklist criado a partir do chamado.');
+            ->with('success', $mensagem);
     }
 
     /**

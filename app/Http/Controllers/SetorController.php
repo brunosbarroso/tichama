@@ -5,41 +5,51 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SetorRequest;
 use App\Models\Setor;
 use App\Models\Unidade;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class SetorController extends Controller
 {
     /**
      * Lista os setores cadastrados.
      */
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
-        $unidades = Unidade::orderBy('nome')->get();
+        $unidadeFiltro = $request->integer('unidade') ?: null;
+        $unidades = Unidade::orderBy('nome')->get(['id', 'nome']);
 
-        $setores = Setor::with('unidade')
+        $setores = Setor::with('unidade:id,nome')
             ->withCount('chamados')
             ->when(
-                $request->integer('unidade'),
+                $unidadeFiltro,
                 fn ($query, $unidadeId) => $query->where('unidade_id', $unidadeId),
             )
             ->orderBy('nome')
             ->paginate(15)
             ->withQueryString();
 
-        return view('setores.index', compact('setores', 'unidades'));
+        return Inertia::render('Setores/Index', [
+            'setores' => $setores,
+            'unidades' => $unidades,
+            'filtros' => [
+                'unidade' => $unidadeFiltro,
+            ],
+        ]);
     }
 
     /**
      * Exibe o formulário de cadastro de setor.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        $unidades = Unidade::orderBy('nome')->get();
+        $unidades = Unidade::orderBy('nome')->get(['id', 'nome']);
 
-        return view('setores.create', compact('unidades'));
+        return Inertia::render('Setores/Create', [
+            'unidades' => $unidades,
+        ]);
     }
 
     /**
@@ -57,11 +67,14 @@ class SetorController extends Controller
     /**
      * Exibe o formulário de edição de setor.
      */
-    public function edit(Setor $setor): View
+    public function edit(Setor $setor): InertiaResponse
     {
-        $unidades = Unidade::orderBy('nome')->get();
+        $unidades = Unidade::orderBy('nome')->get(['id', 'nome']);
 
-        return view('setores.edit', compact('setor', 'unidades'));
+        return Inertia::render('Setores/Edit', [
+            'setor' => $setor,
+            'unidades' => $unidades,
+        ]);
     }
 
     /**

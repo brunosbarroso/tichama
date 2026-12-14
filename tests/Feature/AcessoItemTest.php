@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -110,9 +111,10 @@ class AcessoItemTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Ativos')
-            ->assertDontSee('Chamados')
-            ->assertDontSee('Checklists');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->where('auth.user.acessos', ['ativos'])
+            );
     }
 
     public function test_menu_shows_cadastros_only_for_permitted_items(): void
@@ -122,7 +124,10 @@ class AcessoItemTest extends TestCase
         $this->actingAs($semCadastros)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee('Cadastros');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->where('auth.user.acessos', ['chamados'])
+            );
 
         $comCadastros = $this->criarUsuarioComPapel('admin', [
             'acessos' => ['chamados', 'unidades'],
@@ -131,9 +136,10 @@ class AcessoItemTest extends TestCase
         $this->actingAs($comCadastros)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Cadastros')
-            ->assertSee('Unidades')
-            ->assertDontSee('Setores');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->where('auth.user.acessos', ['chamados', 'unidades'])
+            );
     }
 
     /**

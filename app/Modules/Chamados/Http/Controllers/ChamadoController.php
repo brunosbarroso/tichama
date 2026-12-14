@@ -10,16 +10,17 @@ use App\Modules\Chamados\Http\Requests\ChamadoRequest;
 use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Chamados\Models\DefinicaoProblema;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ChamadoController extends Controller
 {
     /**
      * Lista os chamados cadastrados.
      */
-    public function index(): View
+    public function index(): InertiaResponse
     {
         $user = request()->user();
 
@@ -41,27 +42,29 @@ class ChamadoController extends Controller
             ->latest()
             ->paginate(10);
 
-        return view('chamados::chamados.index', compact('chamados'));
+        return Inertia::render('Chamados/Index', [
+            'chamados' => $chamados,
+        ]);
     }
 
     /**
      * Exibe o formulário de abertura de chamado.
      */
-    public function create(): View
+    public function create(): InertiaResponse
     {
         $user = request()->user();
-        $ehUsuarioRestrito = $user && $user->temAberturaDeChamadoRestrita();
+        $ehUsuarioRestrito = (bool) ($user && $user->temAberturaDeChamadoRestrita());
 
-        $areas = Area::orderBy('nome')->get();
+        $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
         $unidades = $ehUsuarioRestrito
             ? Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
                 ->whereKey($user->unidade_id)
                 ->orderBy('nome')
-                ->get()
+                ->get(['id', 'nome'])
             : Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
                 ->orderBy('nome')
-                ->get();
+                ->get(['id', 'nome']);
 
         // Usuários com perfil "usuario" têm unidade e setor definidos pelo cadastro.
         // Técnicos, admins e super admins apenas recebem os valores como padrão e podem alterar.
@@ -71,11 +74,11 @@ class ChamadoController extends Controller
 
         if ($ehUsuarioRestrito) {
             $setores = $user->setor_id
-                ? Setor::whereKey($user->setor_id)->orderBy('nome')->get()
+                ? Setor::whereKey($user->setor_id)->orderBy('nome')->get(['id', 'nome'])
                 : collect();
         } else {
             $setores = filled($unidadeSelecionada)
-                ? Setor::where('unidade_id', $unidadeSelecionada)->orderBy('nome')->get()
+                ? Setor::where('unidade_id', $unidadeSelecionada)->orderBy('nome')->get(['id', 'nome'])
                 : collect();
         }
 
@@ -84,23 +87,32 @@ class ChamadoController extends Controller
         }
 
         $ativos = filled($areaSelecionada)
-            ? Ativo::with('tipoAtivo')->where('area_id', $areaSelecionada)->orderBy('descricao')->get()
+            ? Ativo::with('tipoAtivo')
+                ->where('area_id', $areaSelecionada)
+                ->orderBy('descricao')
+                ->get()
+                ->map(fn (Ativo $ativo) => [
+                    'id' => $ativo->id,
+                    'descricao' => $ativo->descricao,
+                    'tipo' => $ativo->tipoAtivo->nome,
+                ])
+                ->values()
             : collect();
 
         $definicoes = filled($areaSelecionada)
-            ? DefinicaoProblema::where('area_id', $areaSelecionada)->orderBy('nome')->get()
+            ? DefinicaoProblema::where('area_id', $areaSelecionada)->orderBy('nome')->get(['id', 'nome'])
             : collect();
 
-        return view('chamados::chamados.create', compact(
-            'areas',
-            'unidades',
-            'setores',
-            'ativos',
-            'definicoes',
-            'ehUsuarioRestrito',
-            'unidadeSelecionada',
-            'setorSelecionado',
-        ));
+        return Inertia::render('Chamados/Create', [
+            'areas' => $areas,
+            'unidades' => $unidades,
+            'setores' => $setores,
+            'ativos' => $ativos,
+            'definicoes' => $definicoes,
+            'ehUsuarioRestrito' => $ehUsuarioRestrito,
+            'unidadeSelecionada' => $unidadeSelecionada ? (int) $unidadeSelecionada : null,
+            'setorSelecionado' => $setorSelecionado ? (int) $setorSelecionado : null,
+        ]);
     }
 
     /**
@@ -131,7 +143,7 @@ class ChamadoController extends Controller
     /**
      * Exibe os detalhes de um chamado.
      */
-    public function show(Chamado $chamado): View
+    public function show(Chamado $chamado): InertiaResponse
     {
         abort_unless(request()->user()->podeVisualizarChamado($chamado), 403);
 
@@ -149,6 +161,9 @@ class ChamadoController extends Controller
             'checklists.itens',
         ]);
 
-        return view('chamados::chamados.show', compact('chamado'));
+        return Inertia::render('Chamados/Show', [
+            'chamado' => $chamado,
+            'podeAtender' => $chamado->podeSerAtendidoPor(request()->user()),
+        ]);
     }
 }
