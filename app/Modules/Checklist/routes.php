@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Checklist\Http\Controllers\ChecklistAnexoController;
 use App\Modules\Checklist\Http\Controllers\ChecklistController;
 use App\Modules\Checklist\Http\Controllers\ChecklistItemController;
 use App\Modules\Checklist\Http\Controllers\TipoChecklistController;
@@ -16,11 +17,17 @@ Route::middleware(['web', 'auth', 'modulo:checklist', 'acesso:checklists'])->gro
 
     Route::get('/checklists/{checklist}/editar', [ChecklistController::class, 'edit'])->name('checklists.edit');
     Route::put('/checklists/{checklist}', [ChecklistController::class, 'update'])->name('checklists.update');
+    Route::post('/checklists/{checklist}/copiar', [ChecklistController::class, 'copiar'])->name('checklists.copiar');
     Route::delete('/checklists/{checklist}', [ChecklistController::class, 'destroy'])->name('checklists.destroy');
 
     Route::post('/checklists/{checklist}/itens', [ChecklistItemController::class, 'store'])->name('checklists.itens.store');
     Route::patch('/checklists/{checklist}/itens/{item}', [ChecklistItemController::class, 'update'])->name('checklists.itens.update');
     Route::delete('/checklists/{checklist}/itens/{item}', [ChecklistItemController::class, 'destroy'])->name('checklists.itens.destroy');
+
+    Route::post('/checklists/{checklist}/anexos', [ChecklistAnexoController::class, 'storeChecklist'])->name('checklists.anexos.store');
+    Route::post('/checklists/{checklist}/itens/{item}/anexos', [ChecklistAnexoController::class, 'storeItem'])->name('checklists.itens.anexos.store');
+    Route::get('/checklists/{checklist}/anexos/{anexo}', [ChecklistAnexoController::class, 'show'])->name('checklists.anexos.show');
+    Route::delete('/checklists/{checklist}/anexos/{anexo}', [ChecklistAnexoController::class, 'destroy'])->name('checklists.anexos.destroy');
 
     Route::get('/checklists/{checklist}', [ChecklistController::class, 'show'])->name('checklists.show');
 

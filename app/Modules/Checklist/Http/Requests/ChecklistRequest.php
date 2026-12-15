@@ -39,6 +39,7 @@ class ChecklistRequest extends FormRequest
             'titulo' => ['required', 'string', 'max:150'],
             'descricao' => ['nullable', 'string', 'max:5000'],
             'status' => ['nullable', Rule::in(array_keys(Checklist::STATUSES))],
+            'data_fim' => ['nullable', 'date'],
             'itens' => $criando ? ['required', 'array', 'min:1'] : ['sometimes', 'array'],
             'itens.*' => ['required', 'string', 'max:255'],
         ];
@@ -59,6 +60,7 @@ class ChecklistRequest extends FormRequest
             'titulo' => 'título',
             'descricao' => 'descrição',
             'status' => 'status',
+            'data_fim' => 'data fim',
             'itens' => 'itens',
             'itens.*' => 'item',
         ];

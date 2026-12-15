@@ -192,6 +192,19 @@ export interface ChecklistResumoItem {
     itens?: Array<{ id: number; concluido: boolean }>;
 }
 
+export interface ChecklistAnexoItem {
+    id: number;
+    checklist_id: number;
+    checklist_item_id: number | null;
+    user_id: number | null;
+    nome_original: string;
+    mime_type: string | null;
+    tamanho: number;
+    url: string;
+    eh_imagem: boolean;
+    created_at?: string;
+}
+
 export type ChecklistItemStatus = 'pendente' | 'em_execucao' | 'alerta' | 'concluido';
 
 export interface ChecklistItemEntry {
@@ -202,6 +215,7 @@ export interface ChecklistItemEntry {
     status: ChecklistItemStatus;
     observacao: string | null;
     ordem: number;
+    anexos?: ChecklistAnexoItem[];
     created_at?: string;
     updated_at?: string;
 }
@@ -223,10 +237,12 @@ export interface ChecklistItem {
     titulo: string;
     descricao: string | null;
     status: 'aberto' | 'em_andamento' | 'concluido' | 'cancelado';
+    data_fim: string | null;
     created_at: string;
     updated_at: string;
     itens_count?: number;
     itens_concluidos_count?: number;
+    itens_alerta_count?: number;
     chamados_count?: number;
     user?: {
         id: number;
@@ -238,6 +254,7 @@ export interface ChecklistItem {
     unidade?: { id: number; nome: string };
     setor?: { id: number; nome: string };
     itens?: ChecklistItemEntry[];
+    anexos_gerais?: ChecklistAnexoItem[];
     chamados?: ChamadoItem[];
 }
 

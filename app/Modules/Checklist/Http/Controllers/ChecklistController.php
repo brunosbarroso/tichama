@@ -36,6 +36,7 @@ class ChecklistController extends Controller
             ->withCount([
                 'itens',
                 'itens as itens_concluidos_count' => fn ($query) => $query->where('concluido', true),
+                'itens as itens_alerta_count' => fn ($query) => $query->where('status', 'alerta'),
                 'chamados',
             ])
             ->when(
@@ -126,7 +127,8 @@ class ChecklistController extends Controller
             'unidade:id,nome',
             'setor:id,nome',
             'user:id,name,username',
-            'itens',
+            'itens.anexos',
+            'anexosGerais',
             'chamados.area:id,nome',
             'chamados.unidade:id,nome',
         ]);
@@ -171,6 +173,21 @@ class ChecklistController extends Controller
         return redirect()
             ->route('checklists.show', $checklist)
             ->with('success', 'Checklist atualizado com sucesso.');
+    }
+
+    /**
+     * Cria uma cópia do checklist sem anexos e com os itens redefinidos para pendente.
+     */
+    public function copiar(
+        Request $request,
+        Checklist $checklist,
+        ChecklistService $service,
+    ): RedirectResponse {
+        $copia = $service->copiar($checklist, $request->user());
+
+        return redirect()
+            ->route('checklists.show', $copia)
+            ->with('success', "Checklist #{$copia->id} criado a partir da cópia do checklist #{$checklist->id}.");
     }
 
     /**

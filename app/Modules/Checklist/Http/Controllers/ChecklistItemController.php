@@ -25,6 +25,8 @@ class ChecklistItemController extends Controller
             'ordem' => $ordem,
         ]);
 
+        $checklist->sincronizarStatusPelosItens();
+
         return back()->with('success', 'Item adicionado ao checklist.');
     }
 
@@ -57,6 +59,8 @@ class ChecklistItemController extends Controller
 
         $item->update($dados);
 
+        $checklist->sincronizarStatusPelosItens();
+
         $mensagem = match (true) {
             $alterouStatus && $item->status === 'concluido' => 'Item concluído.',
             $alterouStatus && $item->status === 'alerta' => 'Alerta definido para o item.',
@@ -77,6 +81,8 @@ class ChecklistItemController extends Controller
         abort_unless((int) $item->checklist_id === (int) $checklist->id, 404);
 
         $item->delete();
+
+        $checklist->sincronizarStatusPelosItens();
 
         return back()->with('success', 'Item removido do checklist.');
     }

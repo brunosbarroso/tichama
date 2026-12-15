@@ -3,7 +3,13 @@ import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
-import { CHECKLIST_STATUSES, statusChecklistClasses, statusChecklistLabel } from '@/utils/formatters';
+import {
+    CHECKLIST_STATUSES,
+    formatDateBR,
+    prazoChecklistInfo,
+    statusChecklistClasses,
+    statusChecklistLabel,
+} from '@/utils/formatters';
 import type { ChecklistItem, PaginatedData, TipoChecklistItem, UnidadeItem } from '@/types';
 
 const props = defineProps<{
@@ -78,6 +84,15 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
 
     return { total, concluidos, percentual };
 }
+function rowStatusClasses(status: ChecklistItem['status']): string {
+    if (status === 'concluido') {
+        return 'bg-emerald-50/60 hover:bg-emerald-50';
+    }
+    if (status === 'em_andamento') {
+        return 'bg-blue-50/60 hover:bg-blue-50';
+    }
+    return 'hover:bg-slate-50/60';
+}
 </script>
 
 <template>
@@ -89,12 +104,6 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <Link
-                    href="/tipos-checklists"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                >
-                    Tipos de checklist
-                </Link>
                 <Link
                     href="/checklists/novo"
                     class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
@@ -209,8 +218,8 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                                 <th scope="col" class="px-5 py-3.5">Tipo</th>
                                 <th scope="col" class="px-5 py-3.5">Local</th>
                                 <th scope="col" class="px-5 py-3.5">Status</th>
+                                <th scope="col" class="px-5 py-3.5">Data fim</th>
                                 <th scope="col" class="px-5 py-3.5">Progresso</th>
-                                <th scope="col" class="px-5 py-3.5">Chamados</th>
                                 <th scope="col" class="px-5 py-3.5 text-right">Ações</th>
                             </tr>
                         </thead>
@@ -218,17 +227,18 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                             <tr
                                 v-for="checklist in checklists.data"
                                 :key="checklist.id"
-                                class="align-top transition hover:bg-slate-50/60"
+                                class="align-top transition"
+                                :class="rowStatusClasses(checklist.status)"
                             >
                                 <td class="px-5 py-4">
                                     <Link :href="`/checklists/${checklist.id}`" class="font-semibold text-slate-900 hover:text-brand">
-                                        #{{ checklist.id }} · {{ checklist.titulo }}
+                                        {{ checklist.id }} · {{ checklist.titulo }}
                                     </Link>
                                     <p class="mt-1 line-clamp-2 max-w-md text-xs leading-5 text-slate-500">
-                                        {{ checklist.descricao || 'Sem descrição.' }}
+                                        <!-- {{ checklist.descricao || 'Sem descrição.' }} -->
                                     </p>
                                     <p class="mt-1 text-xs text-slate-400">
-                                        Criado por {{ checklist.user?.name ?? 'usuário removido' }}
+                                        <!-- {{ checklist.user?.name ?? 'usuário removido' }} -->
                                     </p>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4">
@@ -242,13 +252,38 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                                         {{ checklist.setor?.nome ?? '—' }} · {{ checklist.area?.nome ?? '—' }}
                                     </p>
                                 </td>
-                                <td class="px-5 py-4">
-                                    <span
-                                        class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset"
-                                        :class="statusChecklistClasses(checklist.status)"
-                                    >
-                                        {{ statusChecklistLabel(checklist.status) }}
-                                    </span>
+                                <td class="whitespace-nowrap px-5 py-4">
+                                    <div class="flex items-center gap-1.5">
+                                        <span
+                                            class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset"
+                                            :class="statusChecklistClasses(checklist.status)"
+                                        >
+                                            {{ statusChecklistLabel(checklist.status) }}
+                                        </span>
+                                        <span
+                                            v-if="(checklist.itens_alerta_count ?? 0) > 0"
+                                            class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-1 text-xs font-semibold text-red-600 ring-1 ring-inset ring-red-200"
+                                            :title="`${checklist.itens_alerta_count} ${checklist.itens_alerta_count === 1 ? 'item em alerta' : 'itens em alerta'}`"
+                                        >
+                                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                                            </svg>
+                                            <span>{{ checklist.itens_alerta_count }}</span>
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-4">
+                                    <template v-if="checklist.data_fim">
+                                        <p class="font-medium text-slate-700">{{ formatDateBR(checklist.data_fim) }}</p>
+                                        <p
+                                            v-if="prazoChecklistInfo(checklist.data_fim, checklist.status)"
+                                            class="mt-0.5 text-xs"
+                                            :class="prazoChecklistInfo(checklist.data_fim, checklist.status)?.classes"
+                                        >
+                                            {{ prazoChecklistInfo(checklist.data_fim, checklist.status)?.texto }}
+                                        </p>
+                                    </template>
+                                    <span v-else class="text-slate-400">—</span>
                                 </td>
                                 <td class="px-5 py-4">
                                     <div class="flex items-center gap-2">
@@ -265,11 +300,6 @@ function calcularProgresso(checklist: ChecklistItem): { total: number; concluido
                                     <p class="mt-1 text-xs text-slate-400">
                                         {{ calcularProgresso(checklist).percentual }}% concluído
                                     </p>
-                                </td>
-                                <td class="px-5 py-4">
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                                        {{ checklist.chamados_count ?? 0 }}
-                                    </span>
                                 </td>
                                 <td class="px-5 py-4">
                                     <div class="flex items-center justify-end gap-2">

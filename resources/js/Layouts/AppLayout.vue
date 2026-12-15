@@ -21,8 +21,8 @@ const dropdownActive = 'bg-brand-light font-semibold text-brand';
 const dropdownIdle = 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900';
 
 const temChamados = computed(() => podeQualquer(['chamados', 'atendimentos']));
-const temCadastros = computed(() => podeQualquer(['definicoes', 'unidades', 'setores', 'areas']));
-const cadastrosAtivo = computed(() => rotaAtiva('definicoes.*', 'unidades.*', 'setores.*', 'areas.*'));
+const temCadastros = computed(() => podeQualquer(['definicoes', 'unidades', 'setores', 'areas', 'checklists']));
+const cadastrosAtivo = computed(() => rotaAtiva('definicoes.*', 'unidades.*', 'setores.*', 'areas.*', 'tipos-checklists.*'));
 
 function trocarModulo(event: Event): void {
     const target = event.target as HTMLSelectElement;
@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
                     <Link
                         v-if="pode('checklists')"
                         href="/checklists"
-                        :class="[navLink, rotaAtiva('checklists.*', 'tipos-checklists.*') ? navActive : navIdle]"
+                        :class="[navLink, rotaAtiva('checklists.*') ? navActive : navIdle]"
                     >
                         Checklists
                     </Link>
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
 
                         <div
                             v-show="cadastrosOpen"
-                            class="absolute right-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10 sm:left-0 sm:right-auto"
+                            class="absolute right-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10 sm:left-0 sm:right-auto"
                         >
                             <Link
                                 v-if="pode('definicoes')"
@@ -162,6 +162,14 @@ onBeforeUnmount(() => {
                                 @click="cadastrosOpen = false"
                             >
                                 Setores
+                            </Link>
+                            <Link
+                                v-if="pode('checklists')"
+                                href="/tipos-checklists"
+                                :class="[dropdownLink, rotaAtiva('tipos-checklists.*') ? dropdownActive : dropdownIdle]"
+                                @click="cadastrosOpen = false"
+                            >
+                                Tipos de checklist
                             </Link>
                         </div>
                     </div>

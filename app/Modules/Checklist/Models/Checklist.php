@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'user_id',
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'titulo',
     'descricao',
     'status',
+    'data_fim',
 ])]
 class Checklist extends Model
 {
@@ -33,6 +35,27 @@ class Checklist extends Model
     ];
 
     protected $table = 'checklists';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'data_fim' => 'date',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $checklist): void {
+            $checklist->anexos()->each(function (ChecklistAnexo $anexo): void {
+                if ($anexo->caminho && Storage::disk('local')->exists($anexo->caminho)) {
+                    Storage::disk('local')->delete($anexo->caminho);
+                }
+            });
+        });
+    }
 
     /**
      * Usuário que criou o checklist.
@@ -93,6 +116,24 @@ class Checklist extends Model
     }
 
     /**
+     * Todos os anexos do checklist (gerais e de itens).
+     */
+    public function anexos(): HasMany
+    {
+        return $this->hasMany(ChecklistAnexo::class)->latest('id');
+    }
+
+    /**
+     * Anexos vinculados diretamente ao contexto geral do checklist.
+     */
+    public function anexosGerais(): HasMany
+    {
+        return $this->hasMany(ChecklistAnexo::class)
+            ->whereNull('checklist_item_id')
+            ->latest('id');
+    }
+
+    /**
      * Quantidade de itens concluídos.
      */
     public function itensConcluidos(): int
@@ -120,5 +161,34 @@ class Checklist extends Model
     public function statusLabel(): string
     {
         return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    /**
+     * Atualiza o status do checklist conforme o estado atual dos seus itens.
+     */
+    public function sincronizarStatusPelosItens(): void
+    {
+        $total = $this->itens()->count();
+        $concluidos = $this->itens()->where('concluido', true)->count();
+        $marcados = $this->itens()
+            ->where(function ($query) {
+                $query->where('concluido', true)
+                    ->orWhere('status', '!=', 'pendente');
+            })
+            ->count();
+
+        if ($total > 0 && $concluidos === $total) {
+            $novoStatus = 'concluido';
+        } elseif ($marcados > 0) {
+            $novoStatus = 'em_andamento';
+        } elseif ($this->status === 'cancelado') {
+            return;
+        } else {
+            $novoStatus = 'aberto';
+        }
+
+        if ($this->status !== $novoStatus) {
+            $this->update(['status' => $novoStatus]);
+        }
     }
 }

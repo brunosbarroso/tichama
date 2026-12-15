@@ -57,6 +57,24 @@ export function toDateInputValue(value?: string | null): string {
     return match ? match[1] : '';
 }
 
+export function formatFileSize(bytes?: number | null): string {
+    if (!bytes || bytes <= 0) {
+        return '0 B';
+    }
+
+    if (bytes < 1024) {
+        return `${bytes} B`;
+    }
+
+    const kb = bytes / 1024;
+    if (kb < 1024) {
+        return `${kb.toFixed(kb >= 100 ? 0 : 1)} KB`;
+    }
+
+    const mb = kb / 1024;
+    return `${mb.toFixed(1)} MB`;
+}
+
 export const CHAMADO_PRIORIDADES: Record<string, string> = {
     baixa: 'Baixa',
     media: 'Média',
@@ -142,4 +160,55 @@ export function statusChecklistClasses(status: string): string {
         default:
             return 'bg-brand-light text-brand ring-blue-200';
     }
+}
+
+export function diasParaDataFim(dataFim?: string | null): number | null {
+    const isoDate = toDateInputValue(dataFim);
+    if (!isoDate) {
+        return null;
+    }
+
+    const [year, month, day] = isoDate.split('-').map(Number);
+    const hoje = new Date();
+    const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    const alvo = new Date(year, month - 1, day);
+
+    return Math.round((alvo.getTime() - inicioHoje.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+export function prazoChecklistInfo(
+    dataFim?: string | null,
+    status?: string,
+): { texto: string; classes: string } | null {
+    const dias = diasParaDataFim(dataFim);
+    if (dias === null || status === 'concluido' || status === 'cancelado') {
+        return null;
+    }
+
+    if (dias < 0) {
+        const atraso = Math.abs(dias);
+        return {
+            texto: atraso === 1 ? '1 dia em atraso' : `${atraso} dias em atraso`,
+            classes: 'text-red-600 font-semibold',
+        };
+    }
+
+    if (dias === 0) {
+        return {
+            texto: 'Vence hoje',
+            classes: 'text-amber-700 font-semibold',
+        };
+    }
+
+    if (dias === 1) {
+        return {
+            texto: 'Falta 1 dia',
+            classes: 'text-amber-600 font-semibold',
+        };
+    }
+
+    return {
+        texto: `Faltam ${dias} dias`,
+        classes: dias <= 3 ? 'text-amber-600 font-medium' : 'text-slate-500',
+    };
 }

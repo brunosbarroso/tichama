@@ -1,17 +1,28 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FieldError from '@/Components/FieldError.vue';
 import { usePermissions } from '@/composables/usePermissions';
 import {
+    formatDateBR,
     formatDateTimeBR,
+    formatFileSize,
+    prazoChecklistInfo,
     prioridadeLabel,
     statusChamadoLabel,
     statusChecklistClasses,
     statusChecklistLabel,
 } from '@/utils/formatters';
-import type { ChamadoItem, ChecklistItem, ChecklistItemEntry, ChecklistItemStatus } from '@/types';
+import type {
+    ChamadoItem,
+    ChecklistAnexoItem,
+    ChecklistItem,
+    ChecklistItemEntry,
+    ChecklistItemStatus,
+} from '@/types';
+
+const ACCEPT_FILES = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip';
 
 const props = defineProps<{
     checklist: ChecklistItem;
@@ -21,6 +32,9 @@ const props = defineProps<{
 const { pode } = usePermissions();
 
 const itens = computed(() => props.checklist.itens ?? []);
+const anexosGerais = computed(() => props.checklist.anexos_gerais ?? []);
+const anexosGeraisImagens = computed(() => anexosGerais.value.filter((anexo) => anexo.eh_imagem));
+const anexosGeraisArquivos = computed(() => anexosGerais.value.filter((anexo) => !anexo.eh_imagem));
 const totalItens = computed(() => itens.value.length);
 const itensConcluidos = computed(() => itens.value.filter((item) => statusItem(item) === 'concluido').length);
 const itensEmExecucao = computed(() => itens.value.filter((item) => statusItem(item) === 'em_execucao').length);
@@ -31,6 +45,51 @@ const progresso = computed(() =>
 
 const observacoes = reactive<Record<number, string>>({});
 const salvandoObservacao = reactive<Record<number, boolean>>({});
+const enviandoChecklistAnexo = ref(false);
+const erroChecklistAnexo = ref<string | null>(null);
+const enviandoItemAnexo = reactive<Record<number, boolean>>({});
+const erroItemAnexo = reactive<Record<number, string | null>>({});
+const checklistFileInput = ref<HTMLInputElement | null>(null);
+const galeriaAnexoId = ref<number | null>(null);
+
+interface GaleriaEntry {
+    anexo: ChecklistAnexoItem;
+    origem: string;
+}
+
+const galeriaImagens = computed<GaleriaEntry[]>(() => {
+    const lista: GaleriaEntry[] = [];
+
+    for (const item of itens.value) {
+        for (const anexo of item.anexos ?? []) {
+            if (anexo.eh_imagem) {
+                lista.push({
+                    anexo,
+                    origem: `Item: ${item.descricao}`,
+                });
+            }
+        }
+    }
+
+    for (const anexo of anexosGeraisImagens.value) {
+        lista.push({
+            anexo,
+            origem: 'Checklist geral',
+        });
+    }
+
+    return lista;
+});
+
+const indiceGaleria = computed(() =>
+    galeriaAnexoId.value === null
+        ? -1
+        : galeriaImagens.value.findIndex((entry) => entry.anexo.id === galeriaAnexoId.value),
+);
+
+const imagemAtual = computed<GaleriaEntry | null>(() =>
+    indiceGaleria.value >= 0 ? galeriaImagens.value[indiceGaleria.value] : null,
+);
 
 watch(
     () => props.checklist.itens,
@@ -101,6 +160,10 @@ function salvarObservacao(item: ChecklistItemEntry): void {
 }
 
 function removerItem(item: ChecklistItemEntry): void {
+    if (!window.confirm(`Remover o item "${item.descricao}"? Esta ação não pode ser desfeita.`)) {
+        return;
+    }
+
     router.delete(`/checklists/${props.checklist.id}/itens/${item.id}`, {
         preserveScroll: true,
     });
@@ -134,6 +197,14 @@ function gerarChamado(): void {
     router.post(`/checklists/${props.checklist.id}/gerar-chamado`);
 }
 
+function copiarChecklist(): void {
+    if (!window.confirm('Criar uma cópia deste checklist?')) {
+        return;
+    }
+
+    router.post(`/checklists/${props.checklist.id}/copiar`);
+}
+
 function removerChecklist(): void {
     if (!window.confirm('Remover este checklist? Esta ação não pode ser desfeita.')) {
         return;
@@ -141,6 +212,136 @@ function removerChecklist(): void {
 
     router.delete(`/checklists/${props.checklist.id}`);
 }
+
+function primeiraMensagemErro(errors: Record<string, string>): string {
+    return Object.values(errors)[0] ?? 'Não foi possível enviar o arquivo.';
+}
+
+function abrirSeletorAnexoChecklist(): void {
+    checklistFileInput.value?.click();
+}
+
+function enviarAnexosChecklist(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+
+    if (files.length === 0) {
+        return;
+    }
+
+    erroChecklistAnexo.value = null;
+
+    router.post(
+        `/checklists/${props.checklist.id}/anexos`,
+        { arquivos: files },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onStart: () => {
+                enviandoChecklistAnexo.value = true;
+            },
+            onError: (errors) => {
+                erroChecklistAnexo.value = primeiraMensagemErro(errors);
+            },
+            onFinish: () => {
+                enviandoChecklistAnexo.value = false;
+                input.value = '';
+            },
+        },
+    );
+}
+
+function abrirSeletorAnexoItem(itemId: number): void {
+    const input = document.getElementById(`anexo-item-${itemId}`) as HTMLInputElement | null;
+    input?.click();
+}
+
+function enviarAnexosItem(item: ChecklistItemEntry, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+
+    if (files.length === 0) {
+        return;
+    }
+
+    erroItemAnexo[item.id] = null;
+
+    router.post(
+        `/checklists/${props.checklist.id}/itens/${item.id}/anexos`,
+        { arquivos: files },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onStart: () => {
+                enviandoItemAnexo[item.id] = true;
+            },
+            onError: (errors) => {
+                erroItemAnexo[item.id] = primeiraMensagemErro(errors);
+            },
+            onFinish: () => {
+                enviandoItemAnexo[item.id] = false;
+                input.value = '';
+            },
+        },
+    );
+}
+
+function removerAnexo(anexo: ChecklistAnexoItem): void {
+    if (!window.confirm(`Remover o arquivo "${anexo.nome_original}"?`)) {
+        return;
+    }
+
+    if (galeriaAnexoId.value === anexo.id) {
+        galeriaAnexoId.value = null;
+    }
+
+    router.delete(`/checklists/${props.checklist.id}/anexos/${anexo.id}`, {
+        preserveScroll: true,
+    });
+}
+
+function abrirGaleria(anexo: ChecklistAnexoItem): void {
+    galeriaAnexoId.value = anexo.id;
+}
+
+function fecharGaleria(): void {
+    galeriaAnexoId.value = null;
+}
+
+function navegarGaleria(direcao: -1 | 1): void {
+    const total = galeriaImagens.value.length;
+
+    if (total <= 1 || indiceGaleria.value < 0) {
+        return;
+    }
+
+    const proximoIndice = (indiceGaleria.value + direcao + total) % total;
+    galeriaAnexoId.value = galeriaImagens.value[proximoIndice].anexo.id;
+}
+
+function handleKeydownGaleria(event: KeyboardEvent): void {
+    if (!imagemAtual.value) {
+        return;
+    }
+
+    if (event.key === 'Escape') {
+        fecharGaleria();
+    } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        navegarGaleria(-1);
+    } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        navegarGaleria(1);
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('keydown', handleKeydownGaleria);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('keydown', handleKeydownGaleria);
+});
 </script>
 
 <template>
@@ -179,15 +380,38 @@ function removerChecklist(): void {
                 </p>
             </div>
 
-            <Link
-                :href="`/checklists/${checklist.id}/editar`"
-                class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-            >
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
-                </svg>
-                Editar
-            </Link>
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                    @click="copiarChecklist"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
+                    </svg>
+                    Copiar
+                </button>
+
+                <Link
+                    :href="`/checklists/${checklist.id}/editar`"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
+                    </svg>
+                    Editar
+                </Link>
+
+                <Link
+                    href="/checklists"
+                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                    Fechar
+                </Link>
+            </div>
         </div>
 
         <div class="grid gap-6 lg:grid-cols-3">
@@ -328,17 +552,47 @@ function removerChecklist(): void {
                                     </div>
                                 </div>
 
-                                <button
-                                    type="button"
-                                    class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-red-50 hover:text-red-600"
-                                    title="Remover item"
-                                    aria-label="Remover item"
-                                    @click="removerItem(item)"
-                                >
-                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
+                                <div class="flex shrink-0 items-center gap-1">
+                                    <input
+                                        :id="`anexo-item-${item.id}`"
+                                        type="file"
+                                        multiple
+                                        :accept="ACCEPT_FILES"
+                                        class="hidden"
+                                        @change="enviarAnexosItem(item, $event)"
+                                    >
+                                    <button
+                                        type="button"
+                                        :disabled="enviandoItemAnexo[item.id]"
+                                        class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                                        :class="
+                                            (item.anexos?.length ?? 0) > 0
+                                                ? 'border-brand/25 bg-brand-light/70 text-brand hover:bg-brand-light'
+                                                : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700'
+                                        "
+                                        title="Adicionar fotos ou arquivos ao item"
+                                        aria-label="Adicionar fotos ou arquivos ao item"
+                                        @click="abrirSeletorAnexoItem(item.id)"
+                                    >
+                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
+                                        </svg>
+                                        <span v-if="enviandoItemAnexo[item.id]">...</span>
+                                        <span v-else-if="(item.anexos?.length ?? 0) > 0">{{ item.anexos?.length }}</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-red-50 hover:text-red-600"
+                                        title="Remover item"
+                                        aria-label="Remover item"
+                                        @click="removerItem(item)"
+                                    >
+                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
 
                             <form class="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[7.25rem]" @submit.prevent="salvarObservacao(item)">
@@ -370,6 +624,74 @@ function removerChecklist(): void {
                                     {{ salvandoObservacao[item.id] ? 'Salvando...' : 'Salvar' }}
                                 </button>
                             </form>
+
+                            <FieldError :message="erroItemAnexo[item.id]" class="sm:pl-[7.25rem]" />
+
+                            <div
+                                v-if="(item.anexos?.length ?? 0) > 0"
+                                class="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[7.25rem]"
+                            >
+                                <template v-for="anexo in item.anexos" :key="anexo.id">
+                                    <div
+                                        v-if="anexo.eh_imagem"
+                                        class="group relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 shadow-xs"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="block h-full w-full cursor-pointer focus:outline-none"
+                                            :title="anexo.nome_original"
+                                            @click="abrirGaleria(anexo)"
+                                        >
+                                            <img
+                                                :src="anexo.url"
+                                                :alt="anexo.nome_original"
+                                                class="h-full w-full object-cover transition group-hover:scale-105"
+                                            >
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="absolute right-0.5 top-0.5 inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-slate-900/70 text-white opacity-90 transition hover:bg-red-600"
+                                            title="Remover foto"
+                                            aria-label="Remover foto"
+                                            @click="removerAnexo(anexo)"
+                                        >
+                                            <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                            </svg>
+                                        </button>
+                                    </div>
+
+                                    <div
+                                        v-else
+                                        class="inline-flex max-w-xs items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
+                                    >
+                                        <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                        </svg>
+                                        <a
+                                            :href="anexo.url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="truncate font-medium hover:text-brand hover:underline"
+                                            :title="anexo.nome_original"
+                                        >
+                                            {{ anexo.nome_original }}
+                                        </a>
+                                        <span class="shrink-0 text-[11px] text-slate-400">({{ formatFileSize(anexo.tamanho) }})</span>
+                                        <button
+                                            type="button"
+                                            class="ml-0.5 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-slate-400 transition hover:text-red-600"
+                                            title="Remover arquivo"
+                                            aria-label="Remover arquivo"
+                                            @click="removerAnexo(anexo)"
+                                        >
+                                            <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
                         </li>
                     </ul>
 
@@ -395,6 +717,131 @@ function removerChecklist(): void {
                         </div>
                         <FieldError :message="novoItemForm.errors.descricao" />
                     </form>
+                </section>
+
+                <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+                        <div>
+                            <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Fotos e arquivos do checklist</h2>
+                            <p class="mt-1 text-xs text-slate-400">
+                                Anexe evidências, fotos ou documentos gerais relacionados a este checklist.
+                            </p>
+                        </div>
+
+                        <div>
+                            <input
+                                ref="checklistFileInput"
+                                type="file"
+                                multiple
+                                :accept="ACCEPT_FILES"
+                                class="hidden"
+                                @change="enviarAnexosChecklist"
+                            >
+                            <button
+                                type="button"
+                                :disabled="enviandoChecklistAnexo"
+                                class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-brand/20 bg-brand-light/70 px-3.5 py-2 text-xs font-semibold text-brand transition hover:bg-brand-light focus:outline-none focus:ring-4 focus:ring-brand/10 disabled:cursor-not-allowed disabled:opacity-60"
+                                @click="abrirSeletorAnexoChecklist"
+                            >
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
+                                </svg>
+                                {{ enviandoChecklistAnexo ? 'Enviando...' : 'Adicionar fotos ou arquivos' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="erroChecklistAnexo" class="px-6 pt-3">
+                        <FieldError :message="erroChecklistAnexo" />
+                    </div>
+
+                    <p v-if="anexosGerais.length === 0" class="px-6 py-5 text-sm text-slate-500">
+                        Nenhuma foto ou arquivo anexado a este checklist.
+                    </p>
+                    <div v-else class="space-y-4 p-6">
+                        <div v-if="anexosGeraisImagens.length > 0" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                            <div
+                                v-for="anexo in anexosGeraisImagens"
+                                :key="anexo.id"
+                                class="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-xs"
+                            >
+                                <div class="relative aspect-4/3 overflow-hidden bg-slate-100">
+                                    <button
+                                        type="button"
+                                        class="block h-full w-full cursor-pointer focus:outline-none"
+                                        :title="anexo.nome_original"
+                                        @click="abrirGaleria(anexo)"
+                                    >
+                                        <img
+                                            :src="anexo.url"
+                                            :alt="anexo.nome_original"
+                                            class="h-full w-full object-cover transition group-hover:scale-105"
+                                        >
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="absolute right-1.5 top-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-slate-900/70 text-white transition hover:bg-red-600"
+                                        title="Remover foto"
+                                        aria-label="Remover foto"
+                                        @click="removerAnexo(anexo)"
+                                    >
+                                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 px-2.5 py-2">
+                                    <p class="truncate text-xs font-medium text-slate-700" :title="anexo.nome_original">
+                                        {{ anexo.nome_original }}
+                                    </p>
+                                    <a
+                                        :href="`${anexo.url}?download=1`"
+                                        class="shrink-0 text-[11px] font-semibold text-brand hover:underline"
+                                    >
+                                        Baixar
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <ul v-if="anexosGeraisArquivos.length > 0" class="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                            <li
+                                v-for="anexo in anexosGeraisArquivos"
+                                :key="anexo.id"
+                                class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm"
+                            >
+                                <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                </svg>
+                                <div class="min-w-0 flex-1">
+                                    <a
+                                        :href="anexo.url"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="block truncate font-medium text-slate-800 hover:text-brand hover:underline"
+                                    >
+                                        {{ anexo.nome_original }}
+                                    </a>
+                                    <p class="text-xs text-slate-400">{{ formatFileSize(anexo.tamanho) }}</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <a
+                                        :href="`${anexo.url}?download=1`"
+                                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                                    >
+                                        Baixar
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                        @click="removerAnexo(anexo)"
+                                    >
+                                        Remover
+                                    </button>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
                 </section>
 
                 <section v-if="pode('chamados')" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -491,6 +938,22 @@ function removerChecklist(): void {
                             <dd class="font-semibold text-slate-900">{{ checklist.area?.nome ?? '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-4 px-5 py-3.5">
+                            <dt class="text-slate-500">Data fim</dt>
+                            <dd class="text-right">
+                                <template v-if="checklist.data_fim">
+                                    <span class="font-semibold text-slate-900">{{ formatDateBR(checklist.data_fim) }}</span>
+                                    <p
+                                        v-if="prazoChecklistInfo(checklist.data_fim, checklist.status)"
+                                        class="text-xs"
+                                        :class="prazoChecklistInfo(checklist.data_fim, checklist.status)?.classes"
+                                    >
+                                        {{ prazoChecklistInfo(checklist.data_fim, checklist.status)?.texto }}
+                                    </p>
+                                </template>
+                                <span v-else class="text-slate-400">—</span>
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4 px-5 py-3.5">
                             <dt class="text-slate-500">Criado por</dt>
                             <dd class="font-medium text-slate-700">{{ checklist.user?.name ?? 'Usuário removido' }}</dd>
                         </div>
@@ -532,6 +995,108 @@ function removerChecklist(): void {
                     </button>
                 </section>
             </aside>
+        </div>
+
+        <div
+            v-if="imagemAtual"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            @click.self="fecharGaleria"
+        >
+            <div class="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <p class="truncate text-sm font-semibold text-slate-800">{{ imagemAtual.anexo.nome_original }}</p>
+                            <span
+                                v-if="galeriaImagens.length > 1"
+                                class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
+                            >
+                                {{ indiceGaleria + 1 }} / {{ galeriaImagens.length }}
+                            </span>
+                        </div>
+                        <p class="truncate text-xs text-slate-400">{{ imagemAtual.origem }}</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <a
+                            :href="`${imagemAtual.anexo.url}?download=1`"
+                            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                        >
+                            Baixar
+                        </a>
+                        <button
+                            type="button"
+                            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                            aria-label="Fechar visualização"
+                            @click="fecharGaleria"
+                        >
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative flex min-h-72 flex-1 items-center justify-center bg-slate-950/5 px-12 py-4">
+                    <button
+                        v-if="galeriaImagens.length > 1"
+                        type="button"
+                        class="absolute left-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-md ring-1 ring-slate-200 transition hover:bg-white hover:text-brand"
+                        title="Imagem anterior"
+                        aria-label="Imagem anterior"
+                        @click="navegarGaleria(-1)"
+                    >
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                        </svg>
+                    </button>
+
+                    <img
+                        :src="imagemAtual.anexo.url"
+                        :alt="imagemAtual.anexo.nome_original"
+                        class="max-h-[66vh] max-w-full rounded-lg object-contain"
+                    >
+
+                    <button
+                        v-if="galeriaImagens.length > 1"
+                        type="button"
+                        class="absolute right-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-md ring-1 ring-slate-200 transition hover:bg-white hover:text-brand"
+                        title="Próxima imagem"
+                        aria-label="Próxima imagem"
+                        @click="navegarGaleria(1)"
+                    >
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div
+                    v-if="galeriaImagens.length > 1"
+                    class="flex items-center gap-2 overflow-x-auto border-t border-slate-200 bg-slate-50 px-4 py-3"
+                >
+                    <button
+                        v-for="entry in galeriaImagens"
+                        :key="entry.anexo.id"
+                        type="button"
+                        class="relative h-14 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg border transition focus:outline-none"
+                        :class="
+                            entry.anexo.id === imagemAtual.anexo.id
+                                ? 'border-brand ring-2 ring-brand ring-offset-1'
+                                : 'border-slate-200 opacity-70 hover:opacity-100'
+                        "
+                        :title="`${entry.anexo.nome_original} (${entry.origem})`"
+                        @click="abrirGaleria(entry.anexo)"
+                    >
+                        <img
+                            :src="entry.anexo.url"
+                            :alt="entry.anexo.nome_original"
+                            class="h-full w-full object-cover"
+                        >
+                    </button>
+                </div>
+            </div>
         </div>
     </AppLayout>
 </template>

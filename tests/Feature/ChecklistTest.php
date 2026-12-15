@@ -8,8 +8,11 @@ use App\Models\Unidade;
 use App\Models\User;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Checklist\Models\Checklist;
+use App\Modules\Checklist\Models\ChecklistAnexo;
 use App\Modules\Checklist\Models\TipoChecklist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -63,6 +66,7 @@ class ChecklistTest extends TestCase
             'setor_id' => $this->setor->id,
             'titulo' => 'Inspeção preventiva do ar-condicionado',
             'descricao' => 'Verificar o equipamento do corredor.',
+            'data_fim' => '2026-12-20',
             'itens' => ['Conferir filtro', 'Medir temperatura'],
         ]);
 
@@ -80,6 +84,7 @@ class ChecklistTest extends TestCase
             'titulo' => 'Inspeção preventiva do ar-condicionado',
             'status' => 'aberto',
         ]);
+        $this->assertSame('2026-12-20', $checklist->data_fim?->format('Y-m-d'));
 
         $this->assertSame(
             ['Conferir filtro', 'Medir temperatura'],
@@ -201,6 +206,156 @@ class ChecklistTest extends TestCase
             ->assertSessionHasErrors('status');
     }
 
+    public function test_checklist_status_syncs_automatically_when_items_change(): void
+    {
+        $checklist = $this->criarChecklist(['Item 1', 'Item 2']);
+        [$item1, $item2] = $checklist->itens()->get()->all();
+
+        $this->assertSame('aberto', $checklist->fresh()->status);
+
+        // Marcar item como alerta coloca o checklist em andamento.
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item1]), [
+                'status' => 'alerta',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('em_andamento', $checklist->fresh()->status);
+
+        // Reabrir o único item marcado volta para aberto.
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item1]), [
+                'status' => 'pendente',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('aberto', $checklist->fresh()->status);
+
+        // Marcar item como em execução coloca o checklist em andamento.
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item1]), [
+                'status' => 'em_execucao',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('em_andamento', $checklist->fresh()->status);
+
+        // Concluir apenas um dos dois itens mantém em andamento.
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item1]), [
+                'status' => 'concluido',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('em_andamento', $checklist->fresh()->status);
+
+        // Concluir todos os itens altera o checklist para concluído.
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item2]), [
+                'status' => 'concluido',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('concluido', $checklist->fresh()->status);
+
+        // Adicionar novo item pendente reabre para em andamento.
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.itens.store', $checklist), [
+                'descricao' => 'Item 3',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('em_andamento', $checklist->fresh()->status);
+
+        // Remover o único item pendente volta para concluído (todos os restantes concluídos).
+        $item3 = $checklist->itens()->where('descricao', 'Item 3')->firstOrFail();
+
+        $this->actingAs($this->tecnico)
+            ->delete(route('checklists.itens.destroy', [$checklist, $item3]))
+            ->assertRedirect();
+
+        $this->assertSame('concluido', $checklist->fresh()->status);
+    }
+
+    public function test_tecnico_can_upload_view_and_remove_anexos_for_checklist_and_item(): void
+    {
+        Storage::fake('local');
+
+        $checklist = $this->criarChecklist(['Conferir filtro']);
+        $item = $checklist->itens()->firstOrFail();
+
+        $fotoChecklist = UploadedFile::fake()->image('fachada.jpg', 600, 400);
+        $pdfChecklist = UploadedFile::fake()->create('laudo.pdf', 120, 'application/pdf');
+
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.anexos.store', $checklist), [
+                'arquivos' => [$fotoChecklist, $pdfChecklist],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(2, $checklist->anexosGerais()->count());
+
+        $fotoItem = UploadedFile::fake()->image('filtro-sujo.png', 400, 400);
+
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.itens.anexos.store', [$checklist, $item]), [
+                'arquivos' => [$fotoItem],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, $item->anexos()->count());
+
+        /** @var ChecklistAnexo $anexoGeral */
+        $anexoGeral = $checklist->anexosGerais()->where('nome_original', 'fachada.jpg')->firstOrFail();
+        /** @var ChecklistAnexo $anexoItem */
+        $anexoItem = $item->anexos()->firstOrFail();
+
+        Storage::disk('local')->assertExists($anexoGeral->caminho);
+        Storage::disk('local')->assertExists($anexoItem->caminho);
+        $this->assertTrue($anexoGeral->eh_imagem);
+        $this->assertTrue($anexoItem->eh_imagem);
+
+        $this->actingAs($this->tecnico)
+            ->get(route('checklists.show', $checklist))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Checklists/Show')
+                ->has('checklist.anexos_gerais', 2)
+                ->has('checklist.itens.0.anexos', 1)
+                ->where('checklist.itens.0.anexos.0.nome_original', 'filtro-sujo.png')
+            );
+
+        $this->actingAs($this->tecnico)
+            ->get(route('checklists.anexos.show', [$checklist, $anexoGeral]))
+            ->assertOk();
+
+        $this->actingAs($this->tecnico)
+            ->get(route('checklists.anexos.show', [$checklist, $anexoGeral, 'download' => 1]))
+            ->assertOk()
+            ->assertDownload('fachada.jpg');
+
+        $usuario = $this->criarUsuarioComPapel('usuario');
+
+        $this->actingAs($usuario)
+            ->get(route('checklists.anexos.show', [$checklist, $anexoGeral]))
+            ->assertForbidden();
+
+        $arquivoInvalido = UploadedFile::fake()->create('script.php', 10, 'application/x-php');
+
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.anexos.store', $checklist), [
+                'arquivos' => [$arquivoInvalido],
+            ])
+            ->assertSessionHasErrors('arquivos.0');
+
+        $this->actingAs($this->tecnico)
+            ->delete(route('checklists.anexos.destroy', [$checklist, $anexoItem]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('checklist_anexos', ['id' => $anexoItem->id]);
+        Storage::disk('local')->assertMissing($anexoItem->caminho);
+    }
+
     public function test_checklist_can_generate_a_chamado_and_keep_the_link(): void
     {
         $checklist = $this->criarChecklist(['Conferir filtro', 'Medir temperatura']);
@@ -272,6 +427,7 @@ class ChecklistTest extends TestCase
                 'titulo' => 'Inspeção concluída',
                 'descricao' => 'Checklist finalizado.',
                 'status' => 'concluido',
+                'data_fim' => '2026-12-25',
             ])
             ->assertRedirect(route('checklists.show', $checklist));
 
@@ -281,6 +437,7 @@ class ChecklistTest extends TestCase
             'titulo' => 'Inspeção concluída',
             'status' => 'concluido',
         ]);
+        $this->assertSame('2026-12-25', $checklist->fresh()->data_fim?->format('Y-m-d'));
 
         $this->actingAs($this->tecnico)
             ->delete(route('checklists.destroy', $checklist))
@@ -288,6 +445,52 @@ class ChecklistTest extends TestCase
 
         $this->assertDatabaseMissing('checklists', ['id' => $checklist->id]);
         $this->assertDatabaseMissing('checklist_itens', ['checklist_id' => $checklist->id]);
+    }
+
+    public function test_checklist_can_be_copied_without_anexos_or_item_statuses(): void
+    {
+        Storage::fake('local');
+
+        $checklist = $this->criarChecklist(['Conferir filtro', 'Medir temperatura']);
+        $checklist->update(['status' => 'concluido']);
+
+        [$item1, $item2] = $checklist->itens()->get()->all();
+        $item1->update(['status' => 'concluido', 'concluido' => true, 'observacao' => 'OK']);
+        $item2->update(['status' => 'alerta', 'concluido' => false, 'observacao' => 'Verificar']);
+
+        $this->actingAs($this->tecnico)->post(route('checklists.anexos.store', $checklist), [
+            'arquivos' => [UploadedFile::fake()->image('geral.jpg')],
+        ]);
+        $this->actingAs($this->tecnico)->post(route('checklists.itens.anexos.store', [$checklist, $item1]), [
+            'arquivos' => [UploadedFile::fake()->image('item.jpg')],
+        ]);
+
+        $chamado = $this->criarChamado();
+        $checklist->chamados()->attach($chamado);
+
+        $response = $this->actingAs($this->tecnico)
+            ->post(route('checklists.copiar', $checklist));
+
+        $copia = Checklist::where('id', '!=', $checklist->id)->firstOrFail();
+
+        $response->assertRedirect(route('checklists.show', $copia));
+
+        $this->assertSame($checklist->area_id, $copia->area_id);
+        $this->assertSame($checklist->tipo_checklist_id, $copia->tipo_checklist_id);
+        $this->assertSame($checklist->unidade_id, $copia->unidade_id);
+        $this->assertSame($checklist->setor_id, $copia->setor_id);
+        $this->assertSame($checklist->titulo, $copia->titulo);
+        $this->assertSame($checklist->descricao, $copia->descricao);
+        $this->assertSame('aberto', $copia->status);
+
+        $itensCopia = $copia->itens()->get();
+        $this->assertSame(['Conferir filtro', 'Medir temperatura'], $itensCopia->pluck('descricao')->all());
+        $this->assertSame(['pendente', 'pendente'], $itensCopia->pluck('status')->all());
+        $this->assertSame([false, false], $itensCopia->pluck('concluido')->all());
+        $this->assertSame([null, null], $itensCopia->pluck('observacao')->all());
+
+        $this->assertSame(0, $copia->anexos()->count());
+        $this->assertSame(0, $copia->chamados()->count());
     }
 
     public function test_checklist_pages_render(): void
@@ -303,6 +506,7 @@ class ChecklistTest extends TestCase
                 ->component('Checklists/Index')
                 ->where('checklists.data.0.titulo', 'Inspeção de rotina')
                 ->where('checklists.data.0.tipo_checklist.nome', 'Inspeção preventiva')
+                ->where('checklists.data.0.itens_alerta_count', 0)
                 ->has('unidades', 1)
                 ->has('tipos', 1)
                 ->where('filtros.q', '')

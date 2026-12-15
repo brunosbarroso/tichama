@@ -79,4 +79,38 @@ class ChecklistService
             return $chamado;
         });
     }
+
+    /**
+     * Cria uma cópia de um checklist sem anexos, sem chamados vinculados e com itens pendentes.
+     */
+    public function copiar(Checklist $checklist, User $user): Checklist
+    {
+        return DB::transaction(function () use ($checklist, $user) {
+            $checklist->loadMissing('itens');
+
+            $copia = Checklist::create([
+                'user_id' => $user->id,
+                'area_id' => $checklist->area_id,
+                'tipo_checklist_id' => $checklist->tipo_checklist_id,
+                'unidade_id' => $checklist->unidade_id,
+                'setor_id' => $checklist->setor_id,
+                'titulo' => $checklist->titulo,
+                'descricao' => $checklist->descricao,
+                'status' => 'aberto',
+                'data_fim' => $checklist->data_fim,
+            ]);
+
+            foreach ($checklist->itens->values() as $indice => $item) {
+                $copia->itens()->create([
+                    'descricao' => $item->descricao,
+                    'concluido' => false,
+                    'status' => 'pendente',
+                    'observacao' => null,
+                    'ordem' => $indice + 1,
+                ]);
+            }
+
+            return $copia;
+        });
+    }
 }

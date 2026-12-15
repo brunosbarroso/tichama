@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import FieldError from '@/Components/FieldError.vue';
-import { CHECKLIST_STATUSES } from '@/utils/formatters';
+import { CHECKLIST_STATUSES, toDateInputValue } from '@/utils/formatters';
 import type { AreaItem, ChecklistItem, TipoChecklistItem, UnidadeItem } from '@/types';
 
 interface SimpleOption {
@@ -36,6 +36,7 @@ const form = useForm({
     titulo: props.checklist?.titulo ?? '',
     descricao: props.checklist?.descricao ?? '',
     status: props.checklist?.status ?? 'aberto',
+    data_fim: toDateInputValue(props.checklist?.data_fim),
     itens: [''] as string[],
 });
 
@@ -172,7 +173,7 @@ function submit(): void {
             </div>
 
             <div class="grid gap-5 p-6 sm:grid-cols-2">
-                <div :class="mostrarStatus ? 'sm:col-span-2' : ''">
+                <div class="sm:col-span-2">
                     <label for="titulo" class="mb-2 block text-sm font-semibold text-slate-700">
                         Título <span class="text-red-500">*</span>
                     </label>
@@ -210,6 +211,22 @@ function submit(): void {
                         Classifique o checklist.
                         <Link href="/tipos-checklists/create" class="font-medium text-brand hover:underline">Cadastre um novo tipo</Link>.
                     </p>
+                </div>
+
+                <div>
+                    <label for="data_fim" class="mb-2 block text-sm font-semibold text-slate-700">
+                        Data fim <span class="text-xs font-normal text-slate-400">(opcional)</span>
+                    </label>
+                    <input
+                        id="data_fim"
+                        v-model="form.data_fim"
+                        name="data_fim"
+                        type="date"
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        :class="form.errors.data_fim ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
+                    >
+                    <FieldError :message="form.errors.data_fim" />
+                    <p class="mt-1.5 text-xs text-slate-400">Prazo previsto para finalização do checklist.</p>
                 </div>
 
                 <div v-if="mostrarStatus">
