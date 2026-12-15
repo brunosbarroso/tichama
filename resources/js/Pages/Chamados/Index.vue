@@ -30,7 +30,7 @@ const { pode } = usePermissions();
             <Link
                 v-if="pode('chamados')"
                 href="/chamados/novo"
-                class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30 sm:w-auto"
             >
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -58,7 +58,46 @@ const { pode } = usePermissions();
             </div>
 
             <template v-else>
-                <div class="overflow-x-auto">
+                <ul class="divide-y divide-slate-100 md:hidden">
+                    <li v-for="chamado in chamados.data" :key="`mobile-${chamado.id}`" class="space-y-2.5 p-4">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset"
+                                :class="statusChamadoClasses(chamado.status)"
+                            >
+                                {{ statusChamadoLabel(chamado.status) }}
+                            </span>
+                            <span
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset"
+                                :class="prioridadeClasses(chamado.prioridade)"
+                            >
+                                {{ prioridadeLabel(chamado.prioridade) }}
+                            </span>
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                                {{ chamado.area?.nome ?? '—' }}
+                            </span>
+                        </div>
+
+                        <div>
+                            <Link :href="`/chamados/${chamado.id}`" class="block text-base font-semibold text-slate-900 hover:text-brand">
+                                #{{ chamado.id }} · {{ chamado.titulo }}
+                            </Link>
+                            <p class="mt-1 text-xs text-slate-500">
+                                {{ chamado.unidade?.nome ?? '—' }} · {{ chamado.setor?.nome ?? '—' }}
+                            </p>
+                            <p v-if="chamado.ativo" class="mt-0.5 text-xs text-slate-400">
+                                Ativo: {{ chamado.ativo.descricao }}
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                            <span>Aberto por {{ chamado.user?.name ?? 'usuário removido' }}</span>
+                            <span>{{ formatDateTimeBR(chamado.created_at) }}</span>
+                        </div>
+                    </li>
+                </ul>
+
+                <div class="hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y divide-slate-100 text-sm">
                         <thead class="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                             <tr>

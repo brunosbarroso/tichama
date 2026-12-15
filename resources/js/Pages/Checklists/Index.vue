@@ -103,10 +103,10 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                 <p class="mt-1 text-sm text-slate-500">Acompanhe listas de verificação de inspeções, rotinas e serviços.</p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <Link
                     href="/checklists/novo"
-                    class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30 sm:w-auto"
                 >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -117,8 +117,8 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
         </div>
 
         <form class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="filtrar">
-            <div class="flex flex-wrap items-end gap-3">
-                <div class="min-w-40 flex-1">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+                <div class="sm:col-span-2 lg:min-w-44 lg:flex-1">
                     <label for="filtro-q" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Buscar
                     </label>
@@ -132,7 +132,7 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                     >
                 </div>
 
-                <div class="min-w-36">
+                <div class="lg:min-w-36">
                     <label for="filtro-unidade" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Unidade
                     </label>
@@ -147,7 +147,7 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                     </select>
                 </div>
 
-                <div class="min-w-36">
+                <div class="lg:min-w-36">
                     <label for="filtro-tipo" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Tipo
                     </label>
@@ -162,7 +162,7 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                     </select>
                 </div>
 
-                <div class="min-w-36">
+                <div class="lg:min-w-36">
                     <label for="filtro-status" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Status
                     </label>
@@ -179,17 +179,17 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                     </select>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 sm:col-span-2 lg:col-span-1">
                     <button
                         type="submit"
-                        class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20"
+                        class="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20 lg:flex-initial"
                     >
                         Filtrar
                     </button>
                     <button
                         v-if="temFiltrosAtivos"
                         type="button"
-                        class="cursor-pointer text-sm font-medium text-slate-500 hover:text-brand"
+                        class="cursor-pointer rounded-xl px-3 py-2.5 text-sm font-medium text-slate-500 hover:text-brand"
                         @click="limparFiltros"
                     >
                         Limpar
@@ -210,7 +210,91 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
             </div>
 
             <template v-else>
-                <div class="overflow-x-auto">
+                <ul class="divide-y divide-slate-200/80 md:hidden">
+                    <li
+                        v-for="checklist in checklists.data"
+                        :key="`mobile-${checklist.id}`"
+                        class="space-y-3 p-4 transition"
+                        :class="rowStatusClasses(checklist.status)"
+                    >
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset"
+                                :class="statusChecklistClasses(checklist.status)"
+                            >
+                                {{ statusChecklistLabel(checklist.status) }}
+                            </span>
+                            <span
+                                v-if="(checklist.itens_alerta_count ?? 0) > 0"
+                                class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600 ring-1 ring-inset ring-red-200"
+                                :title="`${checklist.itens_alerta_count} ${checklist.itens_alerta_count === 1 ? 'item em alerta' : 'itens em alerta'}`"
+                            >
+                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                                </svg>
+                                <span>{{ checklist.itens_alerta_count }}</span>
+                            </span>
+                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                                {{ checklist.tipo_checklist?.nome ?? '—' }}
+                            </span>
+                        </div>
+
+                        <div>
+                            <Link :href="`/checklists/${checklist.id}`" class="block text-base font-semibold text-slate-900 hover:text-brand">
+                                #{{ checklist.id }} · {{ checklist.titulo }}
+                            </Link>
+                            <p v-if="checklist.descricao" class="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">
+                                {{ checklist.descricao }}
+                            </p>
+                            <p class="mt-1 text-xs text-slate-500">
+                                {{ checklist.unidade?.nome ?? '—' }} · {{ checklist.setor?.nome ?? '—' }} · {{ checklist.area?.nome ?? '—' }}
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2">
+                                <div class="h-2 w-24 overflow-hidden rounded-full bg-slate-200/80">
+                                    <div
+                                        class="h-full rounded-full bg-brand"
+                                        :style="{ width: `${calcularProgresso(checklist).percentual}%` }"
+                                    ></div>
+                                </div>
+                                <span class="font-medium text-slate-600">
+                                    {{ calcularProgresso(checklist).concluidos }}/{{ calcularProgresso(checklist).total }}
+                                    ({{ calcularProgresso(checklist).percentual }}%)
+                                </span>
+                            </div>
+
+                            <div v-if="checklist.data_fim" class="text-right">
+                                <span class="font-medium text-slate-700">{{ formatDateBR(checklist.data_fim) }}</span>
+                                <span
+                                    v-if="prazoChecklistInfo(checklist.data_fim, checklist.status)"
+                                    class="ml-1.5"
+                                    :class="prazoChecklistInfo(checklist.data_fim, checklist.status)?.classes"
+                                >
+                                    · {{ prazoChecklistInfo(checklist.data_fim, checklist.status)?.texto }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <Link
+                                :href="`/checklists/${checklist.id}`"
+                                class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-center text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
+                            >
+                                Ver
+                            </Link>
+                            <Link
+                                :href="`/checklists/${checklist.id}/editar`"
+                                class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-center text-xs font-semibold text-slate-700 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
+                            >
+                                Editar
+                            </Link>
+                        </div>
+                    </li>
+                </ul>
+
+                <div class="hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
                         <thead class="bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                             <tr>

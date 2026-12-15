@@ -380,10 +380,10 @@ onBeforeUnmount(() => {
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex w-full items-center gap-2 sm:w-auto">
                 <button
                     type="button"
-                    class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                    class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 sm:flex-initial sm:gap-2 sm:px-4"
                     @click="copiarChecklist"
                 >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
 
                 <Link
                     :href="`/checklists/${checklist.id}/editar`"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                    class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 sm:flex-initial sm:gap-2 sm:px-4"
                 >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
 
                 <Link
                     href="/checklists"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                    class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 sm:flex-initial sm:gap-2 sm:px-4"
                 >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -454,17 +454,17 @@ onBeforeUnmount(() => {
                         <li
                             v-for="item in itens"
                             :key="item.id"
-                            class="px-6 py-4 transition"
+                            class="px-4 py-4 transition sm:px-6"
                             :class="{
                                 'bg-red-50/30': statusItem(item) === 'alerta',
                                 'bg-amber-50/30': statusItem(item) === 'em_execucao',
                             }"
                         >
-                            <div class="flex items-start gap-3">
-                                <div class="flex shrink-0 items-center gap-1.5">
+                            <div class="flex flex-wrap items-start gap-2.5 sm:flex-nowrap sm:gap-3">
+                                <div class="order-2 flex shrink-0 items-center gap-1.5 sm:order-1">
                                     <button
                                         type="button"
-                                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-emerald-500/15"
+                                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-emerald-500/15 sm:h-8 sm:w-8"
                                         :class="
                                             statusItem(item) === 'concluido'
                                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-600'
@@ -481,7 +481,7 @@ onBeforeUnmount(() => {
 
                                     <button
                                         type="button"
-                                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-amber-500/15"
+                                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-amber-500/15 sm:h-8 sm:w-8"
                                         :class="
                                             statusItem(item) === 'em_execucao'
                                                 ? 'border-amber-200 bg-amber-50 text-amber-600'
@@ -506,7 +506,7 @@ onBeforeUnmount(() => {
 
                                     <button
                                         type="button"
-                                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-red-500/15"
+                                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition focus:outline-none focus:ring-4 focus:ring-red-500/15 sm:h-8 sm:w-8"
                                         :class="
                                             statusItem(item) === 'alerta'
                                                 ? 'border-red-200 bg-red-50 text-red-600'
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
                                     </button>
                                 </div>
 
-                                <div class="min-w-0 flex-1 pt-1">
+                                <div class="order-1 w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1 sm:pt-1">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <p
                                             class="text-sm"
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
                                     </div>
                                 </div>
 
-                                <div class="flex shrink-0 items-center gap-1">
+                                <div class="order-3 ml-auto flex shrink-0 items-center gap-1 sm:ml-0">
                                     <input
                                         :id="`anexo-item-${item.id}`"
                                         type="file"
@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
                                     <button
                                         type="button"
                                         :disabled="enviandoItemAnexo[item.id]"
-                                        class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:px-2"
                                         :class="
                                             (item.anexos?.length ?? 0) > 0
                                                 ? 'border-brand/25 bg-brand-light/70 text-brand hover:bg-brand-light'
@@ -583,7 +583,7 @@ onBeforeUnmount(() => {
 
                                     <button
                                         type="button"
-                                        class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-red-50 hover:text-red-600"
+                                        class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-red-50 hover:text-red-600 sm:h-8 sm:w-8"
                                         title="Remover item"
                                         aria-label="Remover item"
                                         @click="removerItem(item)"
@@ -999,7 +999,7 @@ onBeforeUnmount(() => {
 
         <div
             v-if="imagemAtual"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 backdrop-blur-xs sm:p-4"
             role="dialog"
             aria-modal="true"
             @click.self="fecharGaleria"
@@ -1038,7 +1038,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
 
-                <div class="relative flex min-h-72 flex-1 items-center justify-center bg-slate-950/5 px-12 py-4">
+                <div class="relative flex min-h-64 flex-1 items-center justify-center bg-slate-950/5 px-2 py-3 sm:min-h-72 sm:px-12 sm:py-4">
                     <button
                         v-if="galeriaImagens.length > 1"
                         type="button"
