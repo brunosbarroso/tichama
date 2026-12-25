@@ -8,6 +8,7 @@ use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['nome', 'slug'])]
@@ -53,5 +54,13 @@ class Area extends Model
     public function tecnicos(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /**
+     * Supervisores atribuídos a esta área.
+     */
+    public function supervisores(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'area_user')->withTimestamps();
     }
 }

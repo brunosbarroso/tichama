@@ -12,7 +12,10 @@ class ChamadoHistorico extends Model
 {
     public const TIPOS = [
         'abertura' => 'Abertura',
+        'inicio' => 'Em atendimento',
         'tecnico' => 'Técnico',
+        'supervisor' => 'Supervisor',
+        'interacao' => 'Interação',
     ];
 
     protected $table = 'chamado_historicos';

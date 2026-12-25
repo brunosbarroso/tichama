@@ -119,7 +119,7 @@ class ChecklistController extends Controller
     /**
      * Exibe os detalhes de um checklist.
      */
-    public function show(Checklist $checklist): InertiaResponse
+    public function show(Request $request, Checklist $checklist): InertiaResponse
     {
         $checklist->load([
             'area:id,nome',
@@ -133,7 +133,8 @@ class ChecklistController extends Controller
             'chamados.unidade:id,nome',
         ]);
 
-        $chamadosDisponiveis = Chamado::with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome'])
+        $chamadosDisponiveis = Chamado::visiveisPara($request->user())
+            ->with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome'])
             ->where('unidade_id', $checklist->unidade_id)
             ->whereNotIn('id', $checklist->chamados->pluck('id'))
             ->latest()
@@ -217,7 +218,10 @@ class ChecklistController extends Controller
             ],
         ]);
 
-        $checklist->chamados()->syncWithoutDetaching([$dados['chamado_id']]);
+        $chamado = Chamado::findOrFail($dados['chamado_id']);
+        abort_unless($request->user()->podeVisualizarChamado($chamado), 403);
+
+        $checklist->chamados()->syncWithoutDetaching([$chamado->id]);
 
         return back()->with('success', 'Chamado vinculado ao checklist.');
     }
@@ -227,6 +231,8 @@ class ChecklistController extends Controller
      */
     public function desvincular(Checklist $checklist, Chamado $chamado): RedirectResponse
     {
+        abort_unless(request()->user()->podeVisualizarChamado($chamado), 403);
+
         $checklist->chamados()->detach($chamado->id);
 
         return back()->with('success', 'Chamado desvinculado do checklist.');

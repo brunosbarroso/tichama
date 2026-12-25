@@ -116,8 +116,131 @@ class AtendimentoTest extends TestCase
         $this->assertDatabaseCount('atendimentos', 0);
     }
 
+    public function test_tecnico_can_put_chamado_em_atendimento_without_form_and_is_designated(): void
+    {
+        $this->actingAs($this->tecnico)
+            ->post(route('chamados.atendimento.iniciar', $this->chamado))
+            ->assertRedirect(route('chamados.show', $this->chamado))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('chamados', [
+            'id' => $this->chamado->id,
+            'status' => 'em_andamento',
+            'tecnico_id' => $this->tecnico->id,
+        ]);
+
+        $this->assertDatabaseCount('atendimentos', 0);
+
+        $this->assertDatabaseHas('chamado_historicos', [
+            'chamado_id' => $this->chamado->id,
+            'user_id' => $this->tecnico->id,
+            'tipo' => 'inicio',
+            'descricao' => 'Técnico '.$this->tecnico->name.' assumiu o chamado.',
+        ]);
+    }
+
+    public function test_tecnico_from_another_area_cannot_put_chamado_em_atendimento(): void
+    {
+        $this->actingAs($this->outroTecnico)
+            ->post(route('chamados.atendimento.iniciar', $this->chamado))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('chamados', [
+            'id' => $this->chamado->id,
+            'status' => 'aberto',
+            'tecnico_id' => null,
+        ]);
+    }
+
+    public function test_admin_and_super_admin_can_designate_tecnico_when_starting_atendimento(): void
+    {
+        foreach (['admin', 'super_admin'] as $papel) {
+            $chamado = $this->solicitante->chamados()->create([
+                'area_id' => $this->area->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'titulo' => 'Chamado '.$papel,
+                'descricao' => 'Descrição.',
+                'prioridade' => 'media',
+                'status' => 'aberto',
+            ]);
+
+            $gestor = User::factory()->create();
+            Role::findOrCreate($papel, 'web');
+            $gestor->assignRole($papel);
+
+            $this->actingAs($gestor)
+                ->post(route('chamados.atendimento.iniciar', $chamado), [
+                    'tecnico_id' => $this->tecnico->id,
+                ])
+                ->assertRedirect(route('chamados.show', $chamado))
+                ->assertSessionHas('success');
+
+            $this->assertDatabaseHas('chamados', [
+                'id' => $chamado->id,
+                'status' => 'em_andamento',
+                'tecnico_id' => $this->tecnico->id,
+            ]);
+
+            $this->assertDatabaseCount('atendimentos', 0);
+
+            $this->assertDatabaseHas('chamado_historicos', [
+                'chamado_id' => $chamado->id,
+                'tipo' => 'inicio',
+                'descricao' => 'Chamado colocado em atendimento. Técnico designado: '.$this->tecnico->name.'.',
+            ]);
+        }
+    }
+
+    public function test_designated_tecnico_must_belong_to_the_chamado_area(): void
+    {
+        $admin = User::factory()->create();
+        Role::findOrCreate('admin', 'web');
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin)
+            ->from(route('chamados.show', $this->chamado))
+            ->post(route('chamados.atendimento.iniciar', $this->chamado), [
+                'tecnico_id' => $this->outroTecnico->id,
+            ])
+            ->assertRedirect(route('chamados.show', $this->chamado))
+            ->assertSessionHasErrors('tecnico_id');
+
+        $this->assertDatabaseHas('chamados', [
+            'id' => $this->chamado->id,
+            'status' => 'aberto',
+            'tecnico_id' => null,
+        ]);
+    }
+
+    public function test_chamado_already_em_atendimento_cannot_be_started_again(): void
+    {
+        $this->iniciarAtendimento();
+
+        $this->actingAs($this->tecnico)
+            ->post(route('chamados.atendimento.iniciar', $this->chamado))
+            ->assertForbidden();
+    }
+
+    public function test_only_designated_tecnico_can_register_final_attendance(): void
+    {
+        $this->iniciarAtendimento();
+
+        $this->actingAs($this->outroTecnico)
+            ->get(route('atendimentos.create', $this->chamado))
+            ->assertForbidden();
+
+        $this->actingAs($this->outroTecnico)
+            ->post(route('atendimentos.store', $this->chamado), $this->dadosAtendimento())
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('atendimentos', 0);
+    }
+
     public function test_tecnico_sees_only_definitions_of_the_chamado_area(): void
     {
+        $this->iniciarAtendimento();
+
         DefinicaoProblema::create([
             'area_id' => $this->outraArea->id,
             'nome' => 'Definição de outra área',
@@ -135,6 +258,8 @@ class AtendimentoTest extends TestCase
 
     public function test_tecnico_sees_recommended_materials_for_the_asset_type(): void
     {
+        $this->iniciarAtendimento();
+
         $tipo = TipoAtivo::create([
             'area_id' => $this->area->id,
             'nome' => 'Impressora',
@@ -167,6 +292,8 @@ class AtendimentoTest extends TestCase
 
     public function test_tecnico_can_register_attendance_and_conclude_the_chamado(): void
     {
+        $this->iniciarAtendimento();
+
         $response = $this->actingAs($this->tecnico)
             ->post(route('atendimentos.store', $this->chamado), [
                 ...$this->dadosAtendimento(),
@@ -207,6 +334,8 @@ class AtendimentoTest extends TestCase
 
     public function test_attendance_ignores_materials_with_zero_quantity(): void
     {
+        $this->iniciarAtendimento();
+
         $outroMaterial = Material::create([
             'nome' => 'Conector RJ45',
             'unidade_medida' => 'un',
@@ -231,6 +360,8 @@ class AtendimentoTest extends TestCase
 
     public function test_definicao_from_another_area_is_rejected(): void
     {
+        $this->iniciarAtendimento();
+
         $definicaoOutraArea = DefinicaoProblema::create([
             'area_id' => $this->outraArea->id,
             'nome' => 'Definição de outra área',
@@ -250,6 +381,8 @@ class AtendimentoTest extends TestCase
 
     public function test_chamado_with_attendance_cannot_be_attended_again(): void
     {
+        $this->iniciarAtendimento();
+
         $this->actingAs($this->tecnico)->post(route('atendimentos.store', $this->chamado), [
             ...$this->dadosAtendimento(),
         ])->assertRedirect(route('chamados.show', $this->chamado));
@@ -271,6 +404,8 @@ class AtendimentoTest extends TestCase
 
     public function test_chamado_show_displays_attendance_details(): void
     {
+        $this->iniciarAtendimento();
+
         $this->actingAs($this->tecnico)->post(route('atendimentos.store', $this->chamado), [
             ...$this->dadosAtendimento(),
             'materiais' => [$this->material->id => 3],
@@ -285,8 +420,16 @@ class AtendimentoTest extends TestCase
                 ->where('chamado.atendimento.definicao_problema.nome', 'Falha de hardware')
                 ->where('chamado.atendimento.descricao_situacao', 'Computador sem sinal de energia.')
                 ->where('chamado.atendimento.materiais.0.nome', 'Cabo de rede')
-                ->where('chamado.historicos.0.descricao', 'Técnico '.$this->tecnico->name.' cadastrado no chamado.')
+                ->where('chamado.historicos', fn ($historicos) => collect($historicos)
+                    ->contains('descricao', 'Técnico '.$this->tecnico->name.' cadastrado no chamado.'))
             );
+    }
+
+    private function iniciarAtendimento(): void
+    {
+        $this->actingAs($this->tecnico)
+            ->post(route('chamados.atendimento.iniciar', $this->chamado))
+            ->assertRedirect(route('chamados.show', $this->chamado));
     }
 
     /**

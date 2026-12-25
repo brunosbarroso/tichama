@@ -88,6 +88,14 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Áreas atribuídas ao supervisor.
+     */
+    public function areasSupervisionadas(): BelongsToMany
+    {
+        return $this->belongsToMany(Area::class, 'area_user')->withTimestamps();
+    }
+
+    /**
      * Atendimentos realizados pelo técnico.
      */
     public function atendimentos(): HasMany
@@ -101,6 +109,14 @@ class User extends Authenticatable implements FilamentUser
     public function isTecnico(): bool
     {
         return $this->hasRole('tecnico');
+    }
+
+    /**
+     * Indica se o usuário possui o perfil de supervisor.
+     */
+    public function isSupervisor(): bool
+    {
+        return $this->hasRole('supervisor');
     }
 
     /**
@@ -155,10 +171,35 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Indica se a visualização de chamados está limitada às áreas atribuídas.
+     */
+    public function temVisaoRestritaPorAreas(): bool
+    {
+        return $this->isSupervisor();
+    }
+
+    /**
+     * IDs das áreas cujos chamados o supervisor pode visualizar e interagir.
+     *
+     * @return array<int, int>
+     */
+    public function areasSupervisionadasIds(): array
+    {
+        return $this->areasSupervisionadas()
+            ->pluck('areas.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
      * Indica se o usuário pode visualizar o chamado informado.
      */
     public function podeVisualizarChamado(Chamado $chamado): bool
     {
+        if ($this->temVisaoRestritaPorAreas()) {
+            return in_array((int) $chamado->area_id, $this->areasSupervisionadasIds(), true);
+        }
+
         if (! $this->temVisaoRestritaDeChamados()) {
             return true;
         }
@@ -168,6 +209,80 @@ class User extends Authenticatable implements FilamentUser
         }
 
         return in_array((int) $chamado->unidade_id, $this->unidadesVisiveisIds(), true);
+    }
+
+    /**
+     * Indica se o usuário pode colocar o chamado "em atendimento".
+     */
+    public function podeIniciarAtendimentoEm(Chamado $chamado): bool
+    {
+        if ($chamado->status !== 'aberto' || ! $this->podeVisualizarChamado($chamado)) {
+            return false;
+        }
+
+        if ($this->isTecnico()) {
+            return $this->area_id !== null
+                && (int) $this->area_id === (int) $chamado->area_id
+                && ($this->podeAcessarItem('chamados') || $this->podeAcessarItem('atendimentos'));
+        }
+
+        if ($this->hasAnyRole(['super_admin', 'admin', 'supervisor'])) {
+            return $this->podeAcessarItem('chamados')
+                || $this->podeAcessarItem('atendimentos')
+                || $this->podeAcessarItem('supervisao');
+        }
+
+        return false;
+    }
+
+    /**
+     * Indica se o usuário deve escolher o técnico ao colocar o chamado em atendimento.
+     * O técnico assume o próprio chamado sem preencher formulário.
+     */
+    public function deveDesignarTecnicoAoIniciar(): bool
+    {
+        return ! $this->isTecnico() && $this->hasAnyRole(['super_admin', 'admin', 'supervisor']);
+    }
+
+    /**
+     * Indica se o usuário pode registrar interações/históricos no chamado informado.
+     */
+    public function podeRegistrarHistoricoEm(Chamado $chamado): bool
+    {
+        if ($chamado->status !== 'em_andamento' || ! $this->podeVisualizarChamado($chamado)) {
+            return false;
+        }
+
+        if ($this->isSupervisor()) {
+            return $this->podeAcessarItem('supervisao');
+        }
+
+        if ($this->isTecnico()) {
+            return $this->area_id !== null
+                && (int) $this->area_id === (int) $chamado->area_id
+                && ($this->podeAcessarItem('chamados') || $this->podeAcessarItem('atendimentos'));
+        }
+
+        return $this->hasAnyRole(['super_admin', 'admin'])
+            && ($this->podeAcessarItem('chamados')
+                || $this->podeAcessarItem('atendimentos')
+                || $this->podeAcessarItem('supervisao'));
+    }
+
+    /**
+     * Tipo do histórico gerado quando o usuário registra uma interação.
+     */
+    public function tipoHistoricoParaInteracao(): string
+    {
+        if ($this->isSupervisor()) {
+            return 'supervisor';
+        }
+
+        if ($this->isTecnico()) {
+            return 'tecnico';
+        }
+
+        return 'interacao';
     }
 
     /**

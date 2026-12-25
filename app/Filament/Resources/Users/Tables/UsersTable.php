@@ -68,6 +68,12 @@ class UsersTable
                     ->badge()
                     ->color('info')
                     ->placeholder('—'),
+                TextColumn::make('areasSupervisionadas.nome')
+                    ->label('Áreas supervisionadas')
+                    ->badge()
+                    ->color('warning')
+                    ->separator(', ')
+                    ->placeholder('—'),
                 TextColumn::make('created_at')
                     ->label('Criado em')
                     ->dateTime('d/m/Y H:i')

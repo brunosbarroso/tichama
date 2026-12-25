@@ -8,6 +8,7 @@ export interface AuthUser {
     area_id: number | null;
     roles: string[];
     acessos: string[];
+    areas_supervisionadas?: Array<{ id: number; nome: string }>;
     can_access_admin: boolean;
 }
 
@@ -168,6 +169,12 @@ export interface ChamadoHistoricoItem {
     } | null;
 }
 
+export interface TecnicoItem {
+    id: number;
+    name: string;
+    username: string;
+}
+
 export interface AtendimentoItem {
     id: number;
     descricao_situacao: string;
@@ -286,6 +293,11 @@ export interface ChamadoItem {
         tipo_ativo?: { id: number; nome: string };
     } | null;
     definicao_problema?: { id: number; nome: string } | null;
+    tecnico?: {
+        id: number;
+        name: string;
+        username: string;
+    } | null;
     atendimento?: AtendimentoItem | null;
     historicos?: ChamadoHistoricoItem[];
     checklists?: ChecklistResumoItem[];

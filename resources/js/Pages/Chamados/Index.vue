@@ -16,7 +16,7 @@ defineProps<{
     chamados: PaginatedData<ChamadoItem>;
 }>();
 
-const { pode } = usePermissions();
+const { user, pode } = usePermissions();
 </script>
 
 <template>
@@ -24,7 +24,16 @@ const { pode } = usePermissions();
         <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Chamados</h1>
-                <p class="mt-1 text-sm text-slate-500">Acompanhe as solicitações abertas para TI, Ar Condicionado e Manutenção.</p>
+                <p v-if="user?.roles.includes('supervisor')" class="mt-1 text-sm text-slate-500">
+                    <template v-if="user.areas_supervisionadas?.length">
+                        Você visualiza e interage apenas com chamados das áreas:
+                        {{ user.areas_supervisionadas.map((area) => area.nome).join(', ') }}.
+                    </template>
+                    <template v-else>
+                        Nenhuma área foi atribuída ao seu perfil de supervisor.
+                    </template>
+                </p>
+                <p v-else class="mt-1 text-sm text-slate-500">Acompanhe as solicitações abertas para TI, Ar Condicionado e Manutenção.</p>
             </div>
 
             <Link
@@ -47,7 +56,9 @@ const { pode } = usePermissions();
                     </svg>
                 </span>
                 <h2 class="mt-4 text-lg font-semibold text-slate-900">Nenhum chamado aberto</h2>
-                <p class="mt-1 max-w-sm text-sm text-slate-500">Comece registrando uma nova solicitação de atendimento.</p>
+                <p class="mt-1 max-w-sm text-sm text-slate-500">
+                    {{ pode('chamados') ? 'Comece registrando uma nova solicitação de atendimento.' : 'Nenhum chamado disponível para as suas áreas.' }}
+                </p>
                 <Link
                     v-if="pode('chamados')"
                     href="/chamados/novo"

@@ -83,14 +83,17 @@ export const CHAMADO_PRIORIDADES: Record<string, string> = {
 
 export const CHAMADO_STATUSES: Record<string, string> = {
     aberto: 'Aberto',
-    em_andamento: 'Em andamento',
+    em_andamento: 'Em atendimento',
     concluido: 'Concluído',
     cancelado: 'Cancelado',
 };
 
 export const HISTORICO_TIPOS: Record<string, string> = {
     abertura: 'Abertura',
+    inicio: 'Em atendimento',
     tecnico: 'Atendimento',
+    supervisor: 'Supervisor',
+    interacao: 'Interação',
 };
 
 export const ATIVO_PROPRIEDADES: Record<string, string> = {

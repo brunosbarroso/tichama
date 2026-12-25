@@ -78,6 +78,22 @@ class DatabaseSeeder extends Seeder
 
         $tecnico->syncRoles(['tecnico']);
 
+        $supervisor = User::updateOrCreate(
+            ['username' => 'supervisor'],
+            [
+                'name' => 'Supervisor Demonstração',
+                'email' => 'supervisor@tichama.local',
+                'password' => 'password',
+                'email_verified_at' => now(),
+                'acessos' => ['supervisao'],
+            ],
+        );
+
+        $supervisor->syncRoles(['supervisor']);
+        $supervisor->areasSupervisionadas()->sync(
+            Area::whereIn('slug', ['ti', 'ar-condicionado'])->pluck('id')->all(),
+        );
+
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

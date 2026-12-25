@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Area;
 use App\Models\Setor;
 use App\Models\Unidade;
+use App\Models\User;
 use App\Modules\Chamados\Http\Requests\ChamadoRequest;
 use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\Chamado;
@@ -23,22 +24,10 @@ class ChamadoController extends Controller
     public function index(): InertiaResponse
     {
         $user = request()->user();
+        abort_unless($user !== null, 403);
 
-        $chamados = Chamado::with(['area', 'unidade', 'setor', 'user', 'ativo', 'atendimento.tecnico'])
-            ->when(
-                $user && $user->temVisaoRestritaDeChamados(),
-                function ($query) use ($user) {
-                    $unidades = $user->unidadesVisiveisIds();
-
-                    $query->where(function ($query) use ($user, $unidades) {
-                        $query->where('user_id', $user->id);
-
-                        if ($unidades !== []) {
-                            $query->orWhereIn('unidade_id', $unidades);
-                        }
-                    });
-                },
-            )
+        $chamados = Chamado::visiveisPara($user)
+            ->with(['area', 'unidade', 'setor', 'user', 'ativo', 'tecnico:id,name,username', 'atendimento.tecnico'])
             ->latest()
             ->paginate(10);
 
@@ -55,7 +44,9 @@ class ChamadoController extends Controller
         $user = request()->user();
         $ehUsuarioRestrito = (bool) ($user && $user->temAberturaDeChamadoRestrita());
 
-        $areas = Area::orderBy('nome')->get(['id', 'nome']);
+        $areas = $user && $user->temVisaoRestritaPorAreas()
+            ? Area::whereIn('id', $user->areasSupervisionadasIds())->orderBy('nome')->get(['id', 'nome'])
+            : Area::orderBy('nome')->get(['id', 'nome']);
 
         $unidades = $ehUsuarioRestrito
             ? Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
@@ -154,6 +145,7 @@ class ChamadoController extends Controller
             'user',
             'ativo.tipoAtivo',
             'definicaoProblema',
+            'tecnico:id,name,username',
             'historicos.user',
             'atendimento.tecnico',
             'atendimento.definicaoProblema',
@@ -161,9 +153,27 @@ class ChamadoController extends Controller
             'checklists.itens',
         ]);
 
+        $user = request()->user();
+        $podeIniciarAtendimento = $user !== null && $user->podeIniciarAtendimentoEm($chamado);
+        $podeDesignarTecnico = $user !== null
+            && $podeIniciarAtendimento
+            && $user->deveDesignarTecnicoAoIniciar();
+
+        $tecnicosDaArea = $podeDesignarTecnico
+            ? User::query()
+                ->whereHas('roles', fn ($query) => $query->where('name', 'tecnico'))
+                ->where('area_id', $chamado->area_id)
+                ->orderBy('name')
+                ->get(['id', 'name', 'username'])
+            : collect();
+
         return Inertia::render('Chamados/Show', [
             'chamado' => $chamado,
-            'podeAtender' => $chamado->podeSerAtendidoPor(request()->user()),
+            'podeIniciarAtendimento' => $podeIniciarAtendimento,
+            'podeDesignarTecnico' => $podeDesignarTecnico,
+            'tecnicosDaArea' => $tecnicosDaArea,
+            'podeAtender' => $user !== null && $chamado->podeSerAtendidoPor($user),
+            'podeInteragir' => $user !== null && $user->podeRegistrarHistoricoEm($chamado),
         ]);
     }
 }

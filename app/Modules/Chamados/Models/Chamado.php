@@ -8,6 +8,7 @@ use App\Models\Unidade;
 use App\Models\User;
 use App\Modules\Checklist\Models\Checklist;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'setor_id',
     'ativo_id',
     'definicao_problema_id',
+    'tecnico_id',
     'titulo',
     'descricao',
     'prioridade',
@@ -36,7 +38,7 @@ class Chamado extends Model
 
     public const STATUSES = [
         'aberto' => 'Aberto',
-        'em_andamento' => 'Em andamento',
+        'em_andamento' => 'Em atendimento',
         'concluido' => 'Concluído',
         'cancelado' => 'Cancelado',
     ];
@@ -92,6 +94,14 @@ class Chamado extends Model
     }
 
     /**
+     * Técnico designado para o atendimento do chamado.
+     */
+    public function tecnico(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'tecnico_id');
+    }
+
+    /**
      * Histórico de eventos do chamado.
      */
     public function historicos(): HasMany
@@ -118,13 +128,51 @@ class Chamado extends Model
     }
 
     /**
-     * Indica se o usuário pode atender este chamado.
+     * Filtra os chamados que o usuário pode visualizar.
+     */
+    public function scopeVisiveisPara(Builder $query, User $user): Builder
+    {
+        if ($user->temVisaoRestritaPorAreas()) {
+            return $query->whereIn('area_id', $user->areasSupervisionadasIds());
+        }
+
+        if ($user->temVisaoRestritaDeChamados()) {
+            $unidades = $user->unidadesVisiveisIds();
+
+            return $query->where(function (Builder $query) use ($user, $unidades): void {
+                $query->where('user_id', $user->id);
+
+                if ($unidades !== []) {
+                    $query->orWhereIn('unidade_id', $unidades);
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Indica se o usuário pode registrar o atendimento final e concluir o chamado.
      */
     public function podeSerAtendidoPor(User $user): bool
     {
-        return $user->isTecnico()
-            && $user->area_id !== null
-            && (int) $user->area_id === (int) $this->area_id;
+        if ($this->status !== 'em_andamento') {
+            return false;
+        }
+
+        if (! $user->isTecnico() || $user->area_id === null) {
+            return false;
+        }
+
+        if (! $user->podeAcessarItem('chamados') && ! $user->podeAcessarItem('atendimentos')) {
+            return false;
+        }
+
+        if ((int) $user->area_id !== (int) $this->area_id) {
+            return false;
+        }
+
+        return $this->tecnico_id === null || (int) $this->tecnico_id === (int) $user->id;
     }
 
     /**

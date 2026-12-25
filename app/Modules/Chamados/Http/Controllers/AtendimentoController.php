@@ -3,7 +3,9 @@
 namespace App\Modules\Chamados\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Chamados\Http\Requests\AtendimentoRequest;
+use App\Modules\Chamados\Http\Requests\ChamadoIniciarAtendimentoRequest;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\Material;
@@ -16,19 +18,49 @@ use Inertia\Response as InertiaResponse;
 class AtendimentoController extends Controller
 {
     /**
+     * Coloca o chamado "em atendimento" e designa o técnico responsável.
+     */
+    public function iniciar(ChamadoIniciarAtendimentoRequest $request, Chamado $chamado): RedirectResponse
+    {
+        $user = $request->user();
+        $tecnico = $user->deveDesignarTecnicoAoIniciar()
+            ? User::findOrFail((int) $request->validated('tecnico_id'))
+            : $user;
+
+        DB::transaction(function () use ($chamado, $tecnico, $user): void {
+            $chamado->update([
+                'status' => 'em_andamento',
+                'tecnico_id' => $tecnico->id,
+            ]);
+
+            $chamado->historicos()->create([
+                'user_id' => $user->id,
+                'tipo' => 'inicio',
+                'descricao' => $user->deveDesignarTecnicoAoIniciar()
+                    ? 'Chamado colocado em atendimento. Técnico designado: '.$tecnico->name.'.'
+                    : 'Técnico '.$tecnico->name.' assumiu o chamado.',
+            ]);
+        });
+
+        return redirect()
+            ->route('chamados.show', $chamado)
+            ->with('success', 'Chamado colocado em atendimento.');
+    }
+
+    /**
      * Exibe a tela do técnico para registrar o atendimento.
      */
     public function create(Request $request, Chamado $chamado): InertiaResponse|RedirectResponse
     {
-        abort_unless($chamado->podeSerAtendidoPor($request->user()), 403);
-
         if ($chamado->atendimento()->exists()) {
             return redirect()
                 ->route('chamados.show', $chamado)
                 ->with('error', 'Este chamado já possui um atendimento registrado.');
         }
 
-        $chamado->load(['area', 'unidade', 'setor', 'user', 'ativo.tipoAtivo']);
+        abort_unless($request->user() !== null && $chamado->podeSerAtendidoPor($request->user()), 403);
+
+        $chamado->load(['area', 'unidade', 'setor', 'user', 'ativo.tipoAtivo', 'tecnico']);
 
         $definicoes = DefinicaoProblema::where('area_id', $chamado->area_id)
             ->orderBy('nome')
@@ -64,19 +96,21 @@ class AtendimentoController extends Controller
      */
     public function store(AtendimentoRequest $request, Chamado $chamado): RedirectResponse
     {
-        abort_unless($chamado->podeSerAtendidoPor($request->user()), 403);
-
         if ($chamado->atendimento()->exists()) {
             return redirect()
                 ->route('chamados.show', $chamado)
                 ->with('error', 'Este chamado já possui um atendimento registrado.');
         }
 
+        abort_unless($request->user() !== null && $chamado->podeSerAtendidoPor($request->user()), 403);
+
         $dados = $request->validated();
 
-        DB::transaction(function () use ($chamado, $request, $dados) {
+        $tecnico = $chamado->tecnico ?? $request->user();
+
+        DB::transaction(function () use ($chamado, $request, $dados, $tecnico) {
             $atendimento = $chamado->atendimento()->create([
-                'tecnico_id' => $request->user()->id,
+                'tecnico_id' => $tecnico->id,
                 'definicao_problema_id' => $dados['definicao_problema_id'],
                 'descricao_situacao' => $dados['descricao_situacao'],
                 'descricao_problema' => $dados['descricao_problema'],
@@ -105,7 +139,7 @@ class AtendimentoController extends Controller
             $chamado->historicos()->create([
                 'user_id' => $request->user()->id,
                 'tipo' => 'tecnico',
-                'descricao' => 'Técnico '.$request->user()->name.' cadastrado no chamado.',
+                'descricao' => 'Técnico '.$tecnico->name.' cadastrado no chamado.',
             ]);
         });
 

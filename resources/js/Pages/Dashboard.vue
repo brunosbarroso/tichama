@@ -144,6 +144,12 @@ const { user, pode, podeQualquer } = usePermissions();
                         <dt class="text-slate-500">E-mail</dt>
                         <dd class="truncate font-medium text-slate-700">{{ user?.email || '—' }}</dd>
                     </div>
+                    <div v-if="user?.roles.includes('supervisor')" class="flex items-start justify-between gap-4">
+                        <dt class="text-slate-500">Áreas supervisionadas</dt>
+                        <dd class="text-right font-medium text-slate-700">
+                            {{ user.areas_supervisionadas?.length ? user.areas_supervisionadas.map((area) => area.nome).join(', ') : 'Nenhuma' }}
+                        </dd>
+                    </div>
                     <div class="flex items-center justify-between gap-4">
                         <dt class="text-slate-500">Autenticação</dt>
                         <dd class="font-medium text-emerald-600">Ativa</dd>

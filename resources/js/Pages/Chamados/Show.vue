@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { usePermissions } from '@/composables/usePermissions';
 import {
@@ -11,23 +11,51 @@ import {
     statusChamadoLabel,
     statusChecklistLabel,
 } from '@/utils/formatters';
-import type { ChamadoItem } from '@/types';
+import type { ChamadoItem, TecnicoItem } from '@/types';
 
 const props = defineProps<{
     chamado: ChamadoItem;
+    podeIniciarAtendimento: boolean;
+    podeDesignarTecnico: boolean;
+    tecnicosDaArea: TecnicoItem[];
     podeAtender: boolean;
+    podeInteragir: boolean;
 }>();
 
 const { pode } = usePermissions();
+const form = useForm({ descricao: '' });
+const iniciarForm = useForm({ tecnico_id: '' as number | '' });
 
 function historicoClasses(tipo: string): string {
     if (tipo === 'abertura') {
         return 'bg-brand-light text-brand';
     }
+    if (tipo === 'inicio') {
+        return 'bg-amber-50 text-amber-700';
+    }
     if (tipo === 'tecnico') {
         return 'bg-emerald-50 text-emerald-600';
     }
+    if (tipo === 'supervisor') {
+        return 'bg-violet-50 text-violet-600';
+    }
+    if (tipo === 'interacao') {
+        return 'bg-sky-50 text-sky-700';
+    }
     return 'bg-slate-100 text-slate-500';
+}
+
+function registrarInteracao(): void {
+    form.post(`/chamados/${props.chamado.id}/historicos`, {
+        preserveScroll: true,
+        onSuccess: () => form.reset(),
+    });
+}
+
+function iniciarAtendimento(): void {
+    iniciarForm.post(`/chamados/${props.chamado.id}/iniciar-atendimento`, {
+        preserveScroll: true,
+    });
 }
 
 function gerarChecklist(): void {
@@ -212,6 +240,39 @@ function gerarChecklist(): void {
                         <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Histórico do chamado</h2>
                     </div>
 
+                    <form
+                        v-if="podeInteragir"
+                        class="border-b border-slate-100 bg-white px-6 py-5"
+                        @submit.prevent="registrarInteracao"
+                    >
+                        <label for="interacao-descricao" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                            Registrar interação
+                        </label>
+                        <p class="mt-1 text-xs text-slate-500">
+                            A interação será registrada no histórico deste chamado com o seu nome.
+                        </p>
+                        <textarea
+                            id="interacao-descricao"
+                            v-model="form.descricao"
+                            rows="3"
+                            maxlength="255"
+                            placeholder="Descreva a orientação, acompanhamento ou interação realizada..."
+                            class="mt-3 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/10"
+                        ></textarea>
+                        <p v-if="form.errors.descricao" class="mt-1.5 text-xs font-medium text-red-600">
+                            {{ form.errors.descricao }}
+                        </p>
+                        <div class="mt-3 flex justify-end">
+                            <button
+                                type="submit"
+                                :disabled="form.processing"
+                                class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-brand/20 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {{ form.processing ? 'Registrando...' : 'Registrar interação' }}
+                            </button>
+                        </div>
+                    </form>
+
                     <p v-if="!chamado.historicos || chamado.historicos.length === 0" class="px-6 py-5 text-sm text-slate-500">
                         Nenhum histórico registrado.
                     </p>
@@ -233,6 +294,18 @@ function gerarChecklist(): void {
                                             stroke-linecap="round"
                                             stroke-linejoin="round"
                                             d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0"
+                                        />
+                                        <path
+                                            v-else-if="historico.tipo === 'inicio'"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
+                                        />
+                                        <path
+                                            v-else-if="historico.tipo === 'supervisor' || historico.tipo === 'interacao'"
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 0 1-.825-.242m9.345-8.334a2.126 2.126 0 0 0-.476-.095 48.64 48.64 0 0 0-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0 0 11.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155"
                                         />
                                         <path
                                             v-else
@@ -314,17 +387,92 @@ function gerarChecklist(): void {
                             <dt class="text-slate-500">Atualizado em</dt>
                             <dd class="font-medium text-slate-700">{{ formatDateTimeBR(chamado.updated_at) }}</dd>
                         </div>
+                        <div v-if="chamado.tecnico" class="px-5 py-3.5">
+                            <dt class="text-slate-500">Técnico designado</dt>
+                            <dd class="mt-1 font-semibold text-slate-900">{{ chamado.tecnico.name }}</dd>
+                            <dd v-if="chamado.tecnico.username" class="text-xs text-slate-400">@{{ chamado.tecnico.username }}</dd>
+                        </div>
                     </dl>
                 </section>
 
-                <template v-if="!chamado.atendimento">
+                <template v-if="chamado.status === 'aberto'">
                     <section
-                        v-if="pode('atendimentos') && podeAtender"
+                        v-if="podeIniciarAtendimento && podeDesignarTecnico"
+                        class="overflow-hidden rounded-2xl border border-brand/20 bg-brand-light/70 p-5"
+                    >
+                        <p class="text-sm font-semibold text-brand">Colocar em atendimento</p>
+                        <p class="mt-1 text-sm text-slate-600">
+                            Selecione qual técnico da área {{ chamado.area?.nome }} ficará designado para este chamado.
+                        </p>
+                        <form class="mt-4 space-y-3" @submit.prevent="iniciarAtendimento">
+                            <div>
+                                <label for="tecnico-designado" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                                    Técnico designado
+                                </label>
+                                <select
+                                    id="tecnico-designado"
+                                    v-model="iniciarForm.tecnico_id"
+                                    class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-xs outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
+                                >
+                                    <option value="" disabled>Selecione um técnico</option>
+                                    <option v-for="tecnico in tecnicosDaArea" :key="tecnico.id" :value="tecnico.id">
+                                        {{ tecnico.name }} (@{{ tecnico.username }})
+                                    </option>
+                                </select>
+                                <p v-if="iniciarForm.errors.tecnico_id" class="mt-1.5 text-xs font-medium text-red-600">
+                                    {{ iniciarForm.errors.tecnico_id }}
+                                </p>
+                            </div>
+                            <button
+                                type="submit"
+                                :disabled="iniciarForm.processing"
+                                class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                </svg>
+                                {{ iniciarForm.processing ? 'Atualizando...' : 'Colocar em atendimento' }}
+                            </button>
+                        </form>
+                    </section>
+
+                    <section
+                        v-else-if="podeIniciarAtendimento"
                         class="overflow-hidden rounded-2xl border border-brand/20 bg-brand-light/70 p-5"
                     >
                         <p class="text-sm font-semibold text-brand">Chamado disponível para atendimento</p>
                         <p class="mt-1 text-sm text-slate-600">
-                            Você é técnico da área {{ chamado.area?.nome }} e pode registrar o atendimento deste chamado.
+                            Você é técnico da área {{ chamado.area?.nome }} e pode assumir este chamado. Nenhum formulário é necessário neste momento.
+                        </p>
+                        <button
+                            type="button"
+                            :disabled="iniciarForm.processing"
+                            class="mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-60"
+                            @click="iniciarAtendimento"
+                        >
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            {{ iniciarForm.processing ? 'Atualizando...' : 'Atender chamado' }}
+                        </button>
+                    </section>
+
+                    <section v-else class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-5">
+                        <p class="text-sm font-semibold text-slate-700">Aguardando atendimento</p>
+                        <p class="mt-1 text-sm text-slate-500">
+                            Somente um técnico ou gestor com acesso à área {{ chamado.area?.nome }} pode colocar este chamado em atendimento.
+                        </p>
+                    </section>
+                </template>
+
+                <template v-else-if="chamado.status === 'em_andamento' && !chamado.atendimento">
+                    <section
+                        v-if="podeAtender"
+                        class="overflow-hidden rounded-2xl border border-brand/20 bg-brand-light/70 p-5"
+                    >
+                        <p class="text-sm font-semibold text-brand">Chamado em atendimento</p>
+                        <p class="mt-1 text-sm text-slate-600">
+                            Técnico designado: {{ chamado.tecnico?.name ?? '—' }}. Ao finalizar, registre o atendimento e os materiais utilizados para concluir o chamado.
                         </p>
                         <Link
                             :href="`/chamados/${chamado.id}/atender`"
@@ -333,14 +481,14 @@ function gerarChecklist(): void {
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                             </svg>
-                            Atender chamado
+                            Registrar atendimento
                         </Link>
                     </section>
 
                     <section v-else class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-5">
-                        <p class="text-sm font-semibold text-slate-700">Aguardando atendimento</p>
+                        <p class="text-sm font-semibold text-slate-700">Chamado em atendimento</p>
                         <p class="mt-1 text-sm text-slate-500">
-                            Somente um técnico vinculado à área {{ chamado.area?.nome }} pode atender este chamado.
+                            {{ chamado.tecnico ? `Técnico designado: ${chamado.tecnico.name}.` : 'Aguardando registro do atendimento.' }}
                         </p>
                     </section>
                 </template>

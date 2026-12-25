@@ -42,8 +42,13 @@ class ChamadoRequest extends FormRequest
             $setorRule[] = Rule::in([$user?->setor_id]);
         }
 
+        $areaRule = ['required', 'integer', Rule::exists('areas', 'id')];
+        if ($user && $user->temVisaoRestritaPorAreas()) {
+            $areaRule[] = Rule::in($user->areasSupervisionadasIds());
+        }
+
         return [
-            'area_id' => ['required', 'integer', Rule::exists('areas', 'id')],
+            'area_id' => $areaRule,
             'unidade_id' => $unidadeRule,
             'setor_id' => $setorRule,
             'ativo_id' => [
@@ -77,6 +82,7 @@ class ChamadoRequest extends FormRequest
             'setor_id.exists' => 'O setor selecionado não pertence à unidade escolhida.',
             'setor_id.in' => 'Você só pode abrir chamados para o seu setor.',
             'unidade_id.in' => 'Você só pode abrir chamados para a sua unidade.',
+            'area_id.in' => 'Você só pode abrir chamados para as áreas atribuídas.',
             'ativo_id.exists' => 'O ativo selecionado não pertence à área escolhida.',
             'definicao_problema_id.exists' => 'A definição do problema selecionada não pertence à área escolhida.',
         ];

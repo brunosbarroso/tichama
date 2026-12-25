@@ -63,6 +63,9 @@ class HandleInertiaRequests extends Middleware
                     'area_id' => $user->area_id,
                     'roles' => $user->getRoleNames()->values()->all(),
                     'acessos' => array_keys($user->acessosPermitidos()),
+                    'areas_supervisionadas' => $user->isSupervisor()
+                        ? $user->areasSupervisionadas()->orderBy('nome')->get(['areas.id', 'areas.nome'])->all()
+                        : [],
                     'can_access_admin' => $user->hasAnyRole(['super_admin', 'admin', 'panel_user']),
                 ] : null,
             ],

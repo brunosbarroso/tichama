@@ -93,6 +93,15 @@ class UserForm
                     ->preload()
                     ->placeholder('Não se aplica')
                     ->helperText('Obrigatório para o papel técnico. O técnico só poderá atender chamados da área selecionada.'),
+                Select::make('areasSupervisionadas')
+                    ->label('Áreas supervisionadas')
+                    ->relationship('areasSupervisionadas', 'nome')
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->columnSpanFull()
+                    ->placeholder('Nenhuma área atribuída')
+                    ->helperText('Para o papel "supervisor", define uma ou mais áreas cujos chamados ele pode visualizar e nos quais pode registrar interações. Sem área selecionada, ele não enxerga nem interage com chamados.'),
                 Select::make('unidade_id')
                     ->label('Unidade')
                     ->relationship('unidade', 'nome')

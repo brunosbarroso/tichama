@@ -32,7 +32,7 @@ return [
                 'label' => 'Atendimentos',
                 'descricao' => 'Registrar o atendimento dos chamados.',
                 'rota' => 'chamados.index',
-                'rotas' => ['atendimentos.*'],
+                'rotas' => ['atendimentos.*', 'chamados.atendimento.iniciar'],
                 'padrao' => ['super_admin', 'admin', 'panel_user', 'tecnico'],
             ],
             'ativos' => [
@@ -55,6 +55,13 @@ return [
                 'rota' => 'definicoes.index',
                 'rotas' => ['definicoes.*', 'areas.definicoes'],
                 'padrao' => ['super_admin', 'admin'],
+            ],
+            'supervisao' => [
+                'label' => 'Supervisão de chamados',
+                'descricao' => 'Visualizar chamados e registrar interações nas áreas atribuídas.',
+                'rota' => 'chamados.index',
+                'rotas' => ['chamados.index', 'chamados.show', 'chamados.atendimento.iniciar', 'chamados.historicos.store'],
+                'padrao' => ['supervisor'],
             ],
         ],
     ],

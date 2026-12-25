@@ -39,7 +39,8 @@ Os itens de acesso ficam em `config/acessos.php`, agrupados pelo módulo a que p
 
 | Item | Rota inicial | Papéis que recebem por padrão |
 |------|--------------|-------------------------------|
-| `chamados` | `/chamados` | todos |
+| `chamados` | `/chamados` | `super_admin`, `admin`, `panel_user`, `tecnico`, `usuario` |
+| `supervisao` | `/chamados` | `supervisor` |
 | `atendimentos` | `/chamados` | `super_admin`, `admin`, `panel_user`, `tecnico` |
 | `ativos` | `/ativos` | `super_admin`, `admin` |
 | `materiais` | `/materiais` | `super_admin`, `admin` |
@@ -108,9 +109,10 @@ Acesse: <http://localhost>
 
 | Usuário   | Senha      | Papel         | Área | Acesso ao painel | Itens de acesso |
 |-----------|------------|---------------|------|------------------|-----------------|
-| `admin`   | `password` | `super_admin` | —    | Sim              | Todos |
-| `usuario` | `password` | `usuario`     | —    | Não              | Chamados |
-| `tecnico` | `password` | `tecnico`     | TI   | Não              | Chamados, Atendimentos e Checklists |
+| `admin`      | `password` | `super_admin` | —    | Sim              | Todos |
+| `usuario`    | `password` | `usuario`     | —    | Não              | Chamados |
+| `tecnico`    | `password` | `tecnico`     | TI   | Não              | Chamados, Atendimentos e Checklists |
+| `supervisor` | `password` | `supervisor`  | —    | Não              | Supervisão de chamados (áreas TI e Ar Condicionado) |
 
 > Troque a senha do `admin` no primeiro acesso real.
 
@@ -130,7 +132,9 @@ Acesse: <http://localhost>
 - `GET /chamados/novo` — formulário de abertura
 - `POST /chamados` — registra o chamado
 - `GET /chamados/{chamado}` — detalhes do chamado
-- `GET /chamados/{chamado}/atender` — tela do técnico para registrar o atendimento
+- `POST /chamados/{chamado}/iniciar-atendimento` — coloca o chamado "em atendimento" e designa o técnico
+- `POST /chamados/{chamado}/historicos` — registra uma interação no histórico do chamado em atendimento
+- `GET /chamados/{chamado}/atender` — tela do técnico designado para registrar o atendimento final
 - `POST /chamados/{chamado}/atendimento` — registra o atendimento e conclui o chamado
 - `GET /unidades/{unidade}/setores` — JSON com os setores da unidade (select dependente)
 - `GET /areas/{area}/ativos` — JSON com os ativos da área (select dependente no chamado)
@@ -182,9 +186,28 @@ O vínculo é armazenado na tabela `unidade_user`.
 Cada chamado mantém um **histórico** (`chamado_historicos`) com registros vinculados ao chamado:
 
 - **Abertura**: criado automaticamente quando o chamado é aberto, identificando o solicitante.
-- **Técnico**: criado quando o técnico registra o atendimento, identificando o responsável.
+- **Em atendimento**: criado quando o chamado sai do status **Aberto**, identificando o técnico que assumiu ou foi designado.
+- **Técnico**: criado quando o técnico registra o atendimento final, identificando o responsável.
+- **Supervisor / Interação**: criado quando um supervisor, técnico, admin ou super_admin registra uma interação em um chamado **em atendimento**.
 
 O histórico é exibido em linha do tempo na tela de detalhes do chamado.
+
+### Fluxo de atendimento
+
+1. **Aberto → Em atendimento**: o técnico da área do chamado clica em **Atender chamado** e assume o chamado sem preencher nenhum formulário (o técnico designado é ele mesmo). Um **supervisor**, **admin** ou **super_admin** também pode colocar o chamado em atendimento, selecionando qual técnico da área será **designado** (campo `chamados.tecnico_id`). A designação e a mudança de status são sempre validadas no servidor.
+2. **Em atendimento**: um técnico da área do chamado, o supervisor, o admin e o super_admin podem registrar **interações** (`POST /chamados/{chamado}/historicos`, descrição obrigatória de até 255 caracteres) na tela de detalhes. O técnico designado também pode abrir a tela de atendimento para preencher definição do problema, situação, solução e materiais.
+3. **Em atendimento → Concluído**: ao salvar o atendimento final, o chamado é concluído, deixando de aceitar novas interações.
+
+### Supervisor
+
+O papel `supervisor` visualiza chamados, coloca chamados em atendimento (designando técnico) e registra **interações/históricos** somente das **áreas atribuídas** ao usuário no campo **Áreas supervisionadas** do cadastro (painel `/admin`). O vínculo é armazenado na tabela `area_user`.
+
+- Um supervisor pode ter uma ou mais áreas; sem nenhuma área atribuída, ele não visualiza nem interage com chamados.
+- A listagem (`/chamados`) e o detalhe (`/chamados/{chamado}`) são filtrados no servidor; acesso direto a chamado de outra área retorna **403**.
+- O supervisor não assume chamados diretamente: ao colocá-los em atendimento, deve escolher um técnico vinculado à área do chamado.
+- Interações são permitidas apenas com o chamado **em atendimento** e nas áreas atribuídas; a descrição é obrigatória (até 255 caracteres).
+- A tela de detalhes exibe o seletor de técnico e o campo **Registrar interação** apenas quando o usuário tem permissão para aquele chamado.
+- Um supervisor não abre chamados nem registra o atendimento final por padrão; o item de acesso `supervisao` pode ser combinado com outros itens no campo **Acessos permitidos**, mantendo a restrição por área sempre que o papel `supervisor` estiver atribuído.
 
 ### Ativos e locais
 
@@ -198,7 +221,7 @@ Os materiais podem ser vinculados a um ou mais **tipos de ativo**. No cadastro d
 
 ### Atendimento do técnico
 
-O perfil `tecnico` é vinculado a uma área pelo campo **Área do técnico** no cadastro de usuários (painel Filament). Somente um usuário com papel `tecnico` e a mesma área do chamado pode registrar o atendimento. A tela do técnico captura:
+O perfil `tecnico` é vinculado a uma área pelo campo **Área do técnico** no cadastro de usuários (painel Filament). Somente o técnico da área do chamado pode assumi-lo, e somente o técnico designado (`chamados.tecnico_id`) pode registrar o atendimento final. A tela do técnico captura:
 
 - definição do problema (somente definições cadastradas para a área do chamado);
 - descrição da situação;
@@ -212,7 +235,7 @@ Ao salvar, o chamado passa para o status **Concluído**, o atendimento fica regi
 Checklists são listas de verificação vinculadas a uma **área**, **unidade** e **setor**. Cada checklist possui:
 
 - título e descrição opcional;
-- status: **Aberto**, **Em andamento**, **Concluído** ou **Cancelado**;
+- status: **Aberto**, **Em atendimento**, **Concluído** ou **Cancelado**;
 - um ou mais itens de verificação, com ordem e estado de conclusão.
 
 A tela de detalhes exibe o percentual de conclusão e permite concluir/reabrir, adicionar e remover itens. A listagem pode ser filtrada por texto, unidade e status.
@@ -235,7 +258,8 @@ O `DatabaseSeeder` cadastra as áreas **TI**, **Ar Condicionado** e **Manutenç�
 - materiais de manutenção (cabo de rede, toner, filtro, gás refrigerante etc.), com o **Toner** vinculado ao tipo de ativo **Impressora** da área **TI**;
 - definições de problema específicas por área;
 - usuário `usuario`, papel `usuario`, vinculado à unidade **HFM** e ao setor **Pediatria**, com a unidade **HFM** marcada para visualização;
-- usuário `tecnico`, papel `tecnico` e vínculo com a área **TI**.
+- usuário `tecnico`, papel `tecnico` e vínculo com a área **TI**;
+- usuário `supervisor`, papel `supervisor`, item `supervisao` e vínculo com as áreas **TI** e **Ar Condicionado**.
 
 Os seeders usam `firstOrCreate`/`updateOrCreate`, então podem ser executados novamente sem duplicar dados.
 
@@ -243,23 +267,24 @@ Os seeders usam `firstOrCreate`/`updateOrCreate`, então podem ser executados no
 
 No painel ` /admin `:
 
-- **Administração → Usuários**: cadastro, edição, senha, papéis, **Acessos permitidos**, **Área do técnico**, **Unidade**, **Setor**, **Celular** (10 ou 11 dígitos, somente números) e **Unidades que pode visualizar**. O **e-mail é opcional**.
+- **Administração → Usuários**: cadastro, edição, senha, papéis, **Acessos permitidos**, **Área do técnico**, **Áreas supervisionadas**, **Unidade**, **Setor**, **Celular** (10 ou 11 dígitos, somente números) e **Unidades que pode visualizar**. O **e-mail é opcional**.
 - **Filament Shield → Roles**: criação de papéis e marcação das permissões (24 permissões geradas para os recursos/páginas).
 
 ### Acesso aos itens
 
 Os padrões por papel ficam em `config/acessos.php` e servem de base quando o campo **Acessos permitidos** do usuário está vazio. O campo, quando preenchido, substitui integralmente esses padrões.
 
-| Papel | Chamados | Atendimentos | Ativos | Materiais | Definições | Unidades | Setores | Checklists |
-|-------|----------|--------------|--------|-----------|------------|----------|---------|------------|
-| `super_admin` | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
-| `admin` | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
-| `panel_user` | Sim | Sim | Não | Não | Não | Não | Não | Sim |
-| `tecnico` | Sim | Sim | Não | Não | Não | Não | Não | Sim |
-| `usuario` | Sim | Não | Não | Não | Não | Não | Não | Não |
-| sem papel | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
+| Papel | Chamados | Supervisão | Atendimentos | Ativos | Materiais | Definições | Unidades | Setores | Checklists |
+|-------|----------|------------|--------------|--------|-----------|------------|----------|---------|------------|
+| `super_admin` | Sim | Não | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
+| `admin` | Sim | Não | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
+| `panel_user` | Sim | Não | Sim | Não | Não | Não | Não | Não | Sim |
+| `tecnico` | Sim | Não | Sim | Não | Não | Não | Não | Não | Sim |
+| `usuario` | Sim | Não | Não | Não | Não | Não | Não | Não | Não |
+| `supervisor` | Não | Sim | Não | Não | Não | Não | Não | Não | Não |
+| sem papel | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
 
-O papel `super_admin` tem acesso total via `Gate::before`. Os demais papéis usam as permissões atribuídas. O papel `tecnico` não acessa o painel Filament; ele usa a interface de chamados, a tela de atendimento e os checklists.
+O papel `super_admin` tem acesso total via `Gate::before`. Os demais papéis usam as permissões atribuídas. Os papéis `tecnico` e `supervisor` não acessam o painel Filament: o técnico usa a interface de chamados, a tela de atendimento e os checklists; o supervisor usa a listagem/detalhe de chamados e o registro de interações nas áreas atribuídas.
 
 Para regenerar permissões e políticas após criar novos recursos no Filament:
 
