@@ -480,6 +480,135 @@ class ChamadoTest extends TestCase
             ->assertOk();
     }
 
+    public function test_index_filters_chamados_por_busca_status_prioridade_area_e_unidade(): void
+    {
+        $outraArea = Area::create(['nome' => 'Manutenção', 'slug' => 'manutencao']);
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+        $outroUsuario = User::factory()->create();
+
+        $chamadoAlvo = Chamado::create([
+            'user_id' => $this->user->id,
+            'area_id' => $outraArea->id,
+            'unidade_id' => $outraUnidade->id,
+            'setor_id' => $outroSetor->id,
+            'definicao_problema_id' => $this->definicao->id,
+            'titulo' => 'Ar-condicionado central',
+            'descricao' => 'Equipamento com vazamento.',
+            'prioridade' => 'alta',
+            'status' => 'em_andamento',
+        ]);
+
+        $this->criarChamado($outroUsuario, $this->unidade, $this->setor, 'Computador lento');
+        $this->criarChamado($outroUsuario, $this->unidade, $this->setor, 'Impressora sem papel');
+
+        $this->actingAs($this->user)
+            ->get(route('chamados.index', [
+                'q' => 'Ar-condicionado',
+                'status' => 'em_andamento',
+                'prioridade' => 'alta',
+                'area' => $outraArea->id,
+                'unidade' => $outraUnidade->id,
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Index')
+                ->has('chamados.data', 1)
+                ->where('chamados.data.0.id', $chamadoAlvo->id)
+                ->where('filtros.q', 'Ar-condicionado')
+                ->where('filtros.status', 'em_andamento')
+                ->where('filtros.prioridade', 'alta')
+                ->where('filtros.area', $outraArea->id)
+                ->where('filtros.unidade', $outraUnidade->id)
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('chamados.index', ['status' => 'cancelado']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('chamados.data', 0));
+    }
+
+    public function test_solicitante_pode_iniciar_e_cancelar_o_proprio_chamado_com_historico(): void
+    {
+        $chamado = $this->criarChamado($this->user, $this->unidade, $this->setor, 'Chamado com fluxo');
+
+        $this->actingAs($this->user)
+            ->patch(route('chamados.iniciar', $chamado))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('em_andamento', $chamado->fresh()->status);
+        $this->assertDatabaseHas('chamado_historicos', [
+            'chamado_id' => $chamado->id,
+            'user_id' => $this->user->id,
+            'tipo' => 'status',
+            'descricao' => 'Chamado colocado em andamento por '.$this->user->name.'.',
+        ]);
+
+        $this->actingAs($this->user)
+            ->get(route('chamados.show', $chamado))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Chamados/Show')
+                ->where('podeGerenciar', true)
+                ->where('chamado.status', 'em_andamento')
+                ->where('chamado.historicos.0.tipo', 'status')
+            );
+
+        $this->actingAs($this->user)
+            ->patch(route('chamados.cancelar', $chamado))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('cancelado', $chamado->fresh()->status);
+        $this->assertDatabaseHas('chamado_historicos', [
+            'chamado_id' => $chamado->id,
+            'user_id' => $this->user->id,
+            'tipo' => 'status',
+            'descricao' => 'Chamado cancelado por '.$this->user->name.'.',
+        ]);
+
+        $this->actingAs($this->user)
+            ->patch(route('chamados.iniciar', $chamado))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame('cancelado', $chamado->fresh()->status);
+    }
+
+    public function test_usuario_sem_permissao_nao_altera_status_do_chamado(): void
+    {
+        $chamado = $this->criarChamado($this->user, $this->unidade, $this->setor, 'Chamado protegido');
+        $outroUsuario = User::factory()->create();
+
+        $this->actingAs($outroUsuario)
+            ->patch(route('chamados.iniciar', $chamado))
+            ->assertForbidden();
+
+        $this->actingAs($outroUsuario)
+            ->patch(route('chamados.cancelar', $chamado))
+            ->assertForbidden();
+
+        $this->assertSame('aberto', $chamado->fresh()->status);
+        $this->assertDatabaseMissing('chamado_historicos', [
+            'chamado_id' => $chamado->id,
+            'tipo' => 'status',
+        ]);
+    }
+
+    public function test_chamado_concluido_nao_pode_ser_cancelado(): void
+    {
+        $chamado = $this->criarChamado($this->user, $this->unidade, $this->setor, 'Chamado concluído');
+        $chamado->update(['status' => 'concluido']);
+
+        $this->actingAs($this->user)
+            ->patch(route('chamados.cancelar', $chamado))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame('concluido', $chamado->fresh()->status);
+    }
+
     private function criarChamado(User $solicitante, Unidade $unidade, Setor $setor, string $titulo): Chamado
     {
         return $solicitante->chamados()->create([

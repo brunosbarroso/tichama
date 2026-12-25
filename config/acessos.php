@@ -35,6 +35,13 @@ return [
                 'rotas' => ['atendimentos.*', 'chamados.atendimento.iniciar'],
                 'padrao' => ['super_admin', 'admin', 'panel_user', 'tecnico'],
             ],
+            'interacoes' => [
+                'label' => 'Interações em chamados',
+                'descricao' => 'Visualizar chamados e registrar interações no histórico das áreas supervisionadas.',
+                'rota' => 'chamados.index',
+                'rotas' => ['chamados.index', 'chamados.show', 'chamados.interacoes.*'],
+                'padrao' => ['supervisor'],
+            ],
             'ativos' => [
                 'label' => 'Ativos',
                 'descricao' => 'Gerenciar ativos e tipos de ativo.',

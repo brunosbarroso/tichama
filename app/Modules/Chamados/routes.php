@@ -10,7 +10,11 @@ use App\Modules\Chamados\Http\Controllers\TipoAtivoController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'modulo:chamados'])->group(function () {
+<<<<<<< HEAD
     Route::middleware('acesso:chamados,atendimentos,supervisao')->group(function () {
+=======
+    Route::middleware('acesso:chamados,atendimentos,interacoes')->group(function () {
+>>>>>>> 615a019 (Melhorias)
         Route::get('/chamados', [ChamadoController::class, 'index'])->name('chamados.index');
     });
 
@@ -26,6 +30,15 @@ Route::middleware(['web', 'auth', 'modulo:chamados'])->group(function () {
     Route::middleware('acesso:atendimentos')->group(function () {
         Route::get('/chamados/{chamado}/atender', [AtendimentoController::class, 'create'])->name('atendimentos.create');
         Route::post('/chamados/{chamado}/atendimento', [AtendimentoController::class, 'store'])->name('atendimentos.store');
+    });
+
+    Route::middleware('acesso:chamados,interacoes')->group(function () {
+        Route::post('/chamados/{chamado}/interacoes', [ChamadoController::class, 'registrarInteracao'])->name('chamados.interacoes.store');
+    });
+
+    Route::middleware('acesso:chamados')->group(function () {
+        Route::patch('/chamados/{chamado}/iniciar', [ChamadoController::class, 'iniciar'])->name('chamados.iniciar');
+        Route::patch('/chamados/{chamado}/cancelar', [ChamadoController::class, 'cancelar'])->name('chamados.cancelar');
     });
 
     // Consultas carregadas dinamicamente pelos formulários de chamado e de ativo.
@@ -52,11 +65,15 @@ Route::middleware(['web', 'auth', 'modulo:chamados'])->group(function () {
             ->parameters(['definicoes' => 'definicao']);
     });
 
+<<<<<<< HEAD
     Route::middleware('acesso:chamados,atendimentos,supervisao')
         ->post('/chamados/{chamado}/historicos', [ChamadoHistoricoController::class, 'store'])
         ->name('chamados.historicos.store');
 
     Route::middleware('acesso:chamados,atendimentos,supervisao')->group(function () {
+=======
+    Route::middleware('acesso:chamados,atendimentos,interacoes')->group(function () {
+>>>>>>> 615a019 (Melhorias)
         Route::get('/chamados/{chamado}', [ChamadoController::class, 'show'])->name('chamados.show');
     });
 });

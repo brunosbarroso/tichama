@@ -93,6 +93,30 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
     }
     return 'hover:bg-slate-50/60';
 }
+
+const progressoPorChecklist = computed(() => {
+    const mapa = new Map<number, { total: number; concluidos: number; percentual: number }>();
+    for (const checklist of props.checklists.data) {
+        mapa.set(checklist.id, calcularProgresso(checklist));
+    }
+    return mapa;
+});
+
+const prazoPorChecklist = computed(() => {
+    const mapa = new Map<number, ReturnType<typeof prazoChecklistInfo>>();
+    for (const checklist of props.checklists.data) {
+        mapa.set(checklist.id, prazoChecklistInfo(checklist.data_fim, checklist.status));
+    }
+    return mapa;
+});
+
+function progressoDe(checklist: ChecklistItem): { total: number; concluidos: number; percentual: number } {
+    return progressoPorChecklist.value.get(checklist.id) ?? { total: 0, concluidos: 0, percentual: 0 };
+}
+
+function prazoDe(checklist: ChecklistItem): { texto: string; classes: string } | null {
+    return prazoPorChecklist.value.get(checklist.id) ?? null;
+}
 </script>
 
 <template>
@@ -128,7 +152,7 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                         name="q"
                         type="search"
                         placeholder="Título ou descrição"
-                        class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                     >
                 </div>
 
@@ -256,23 +280,23 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                                 <div class="h-2 w-24 overflow-hidden rounded-full bg-slate-200/80">
                                     <div
                                         class="h-full rounded-full bg-brand"
-                                        :style="{ width: `${calcularProgresso(checklist).percentual}%` }"
+                                        :style="{ width: `${progressoDe(checklist).percentual}%` }"
                                     ></div>
                                 </div>
                                 <span class="font-medium text-slate-600">
-                                    {{ calcularProgresso(checklist).concluidos }}/{{ calcularProgresso(checklist).total }}
-                                    ({{ calcularProgresso(checklist).percentual }}%)
+                                    {{ progressoDe(checklist).concluidos }}/{{ progressoDe(checklist).total }}
+                                    ({{ progressoDe(checklist).percentual }}%)
                                 </span>
                             </div>
 
                             <div v-if="checklist.data_fim" class="text-right">
                                 <span class="font-medium text-slate-700">{{ formatDateBR(checklist.data_fim) }}</span>
                                 <span
-                                    v-if="prazoChecklistInfo(checklist.data_fim, checklist.status)"
+                                    v-if="prazoDe(checklist)"
                                     class="ml-1.5"
-                                    :class="prazoChecklistInfo(checklist.data_fim, checklist.status)?.classes"
+                                    :class="prazoDe(checklist)?.classes"
                                 >
-                                    · {{ prazoChecklistInfo(checklist.data_fim, checklist.status)?.texto }}
+                                    · {{ prazoDe(checklist)?.texto }}
                                 </span>
                             </div>
                         </div>
@@ -318,11 +342,8 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                                     <Link :href="`/checklists/${checklist.id}`" class="font-semibold text-slate-900 hover:text-brand">
                                         {{ checklist.id }} · {{ checklist.titulo }}
                                     </Link>
-                                    <p class="mt-1 line-clamp-2 max-w-md text-xs leading-5 text-slate-500">
-                                        <!-- {{ checklist.descricao || 'Sem descrição.' }} -->
-                                    </p>
-                                    <p class="mt-1 text-xs text-slate-400">
-                                        <!-- {{ checklist.user?.name ?? 'usuário removido' }} -->
+                                    <p v-if="checklist.descricao" class="mt-1 line-clamp-2 max-w-md text-xs leading-5 text-slate-500">
+                                        {{ checklist.descricao }}
                                     </p>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4">
@@ -332,7 +353,7 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                                 </td>
                                 <td class="px-5 py-4">
                                     <p class="font-medium text-slate-700">{{ checklist.unidade?.nome ?? '—' }}</p>
-                                    <p class="text-xs text-slate-400">
+                                    <p class="text-xs text-slate-500">
                                         {{ checklist.setor?.nome ?? '—' }} · {{ checklist.area?.nome ?? '—' }}
                                     </p>
                                 </td>
@@ -360,29 +381,29 @@ function rowStatusClasses(status: ChecklistItem['status']): string {
                                     <template v-if="checklist.data_fim">
                                         <p class="font-medium text-slate-700">{{ formatDateBR(checklist.data_fim) }}</p>
                                         <p
-                                            v-if="prazoChecklistInfo(checklist.data_fim, checklist.status)"
+                                            v-if="prazoDe(checklist)"
                                             class="mt-0.5 text-xs"
-                                            :class="prazoChecklistInfo(checklist.data_fim, checklist.status)?.classes"
+                                            :class="prazoDe(checklist)?.classes"
                                         >
-                                            {{ prazoChecklistInfo(checklist.data_fim, checklist.status)?.texto }}
+                                            {{ prazoDe(checklist)?.texto }}
                                         </p>
                                     </template>
-                                    <span v-else class="text-slate-400">—</span>
+                                    <span v-else class="text-slate-500">—</span>
                                 </td>
                                 <td class="px-5 py-4">
                                     <div class="flex items-center gap-2">
                                         <div class="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
                                             <div
                                                 class="h-full rounded-full bg-brand"
-                                                :style="{ width: `${calcularProgresso(checklist).percentual}%` }"
+                                                :style="{ width: `${progressoDe(checklist).percentual}%` }"
                                             ></div>
                                         </div>
                                         <span class="text-xs font-medium text-slate-500">
-                                            {{ calcularProgresso(checklist).concluidos }}/{{ calcularProgresso(checklist).total }}
+                                            {{ progressoDe(checklist).concluidos }}/{{ progressoDe(checklist).total }}
                                         </span>
                                     </div>
-                                    <p class="mt-1 text-xs text-slate-400">
-                                        {{ calcularProgresso(checklist).percentual }}% concluído
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ progressoDe(checklist).percentual }}% concluído
                                     </p>
                                 </td>
                                 <td class="px-5 py-4">

@@ -162,7 +162,7 @@ function submit(): void {
                         <option v-for="setor in setoresDisponiveis" :key="setor.id" :value="setor.id">{{ setor.nome }}</option>
                     </select>
                     <FieldError :message="form.errors.setor_id" />
-                    <p class="mt-1.5 text-xs text-slate-400">Os setores são carregados conforme a unidade escolhida.</p>
+                    <p class="mt-1.5 text-xs text-slate-500">Os setores são carregados conforme a unidade escolhida.</p>
                 </div>
             </div>
         </section>
@@ -185,7 +185,7 @@ function submit(): void {
                         required
                         maxlength="150"
                         placeholder="Ex.: Inspeção preventiva do ar-condicionado"
-                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.titulo ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <FieldError :message="form.errors.titulo" />
@@ -207,7 +207,7 @@ function submit(): void {
                         <option v-for="tipo in tipos" :key="tipo.id" :value="tipo.id">{{ tipo.nome }}</option>
                     </select>
                     <FieldError :message="form.errors.tipo_checklist_id" />
-                    <p class="mt-1.5 text-xs text-slate-400">
+                    <p class="mt-1.5 text-xs text-slate-500">
                         Classifique o checklist.
                         <Link href="/tipos-checklists/create" class="font-medium text-brand hover:underline">Cadastre um novo tipo</Link>.
                     </p>
@@ -215,7 +215,7 @@ function submit(): void {
 
                 <div>
                     <label for="data_fim" class="mb-2 block text-sm font-semibold text-slate-700">
-                        Data fim <span class="text-xs font-normal text-slate-400">(opcional)</span>
+                        Data fim <span class="text-xs font-normal text-slate-500">(opcional)</span>
                     </label>
                     <input
                         id="data_fim"
@@ -226,7 +226,7 @@ function submit(): void {
                         :class="form.errors.data_fim ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <FieldError :message="form.errors.data_fim" />
-                    <p class="mt-1.5 text-xs text-slate-400">Prazo previsto para finalização do checklist.</p>
+                    <p class="mt-1.5 text-xs text-slate-500">Prazo previsto para finalização do checklist.</p>
                 </div>
 
                 <div v-if="mostrarStatus">
@@ -250,7 +250,7 @@ function submit(): void {
 
                 <div class="sm:col-span-2">
                     <label for="descricao" class="mb-2 block text-sm font-semibold text-slate-700">
-                        Descrição <span class="text-xs font-normal text-slate-400">(opcional)</span>
+                        Descrição <span class="text-xs font-normal text-slate-500">(opcional)</span>
                     </label>
                     <textarea
                         id="descricao"
@@ -259,7 +259,7 @@ function submit(): void {
                         rows="4"
                         maxlength="5000"
                         placeholder="Descreva o objetivo do checklist, o equipamento inspecionado ou observações importantes."
-                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.descricao ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     ></textarea>
                     <FieldError :message="form.errors.descricao" />
@@ -288,12 +288,12 @@ function submit(): void {
                             type="text"
                             maxlength="255"
                             placeholder="Descreva o item de verificação"
-                            class="block w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                            class="block w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                             :class="erroItem(index) ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                         >
                         <button
                             type="button"
-                            class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                            class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                             aria-label="Remover item"
                             @click="removerItem(index)"
                         >

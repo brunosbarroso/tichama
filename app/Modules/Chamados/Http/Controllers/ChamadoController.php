@@ -12,6 +12,7 @@ use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Chamados\Models\DefinicaoProblema;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -21,18 +22,74 @@ class ChamadoController extends Controller
     /**
      * Lista os chamados cadastrados.
      */
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
+<<<<<<< HEAD
         $user = request()->user();
         abort_unless($user !== null, 403);
 
         $chamados = Chamado::visiveisPara($user)
             ->with(['area', 'unidade', 'setor', 'user', 'ativo', 'tecnico:id,name,username', 'atendimento.tecnico'])
+=======
+        $user = $request->user();
+        $buscaFiltro = trim((string) $request->input('q', ''));
+        $statusFiltro = trim((string) $request->input('status', ''));
+        $prioridadeFiltro = trim((string) $request->input('prioridade', ''));
+        $unidadeFiltro = $request->integer('unidade') ?: null;
+        $areaFiltro = $request->integer('area') ?: null;
+
+        $chamados = Chamado::query()
+            ->visiveisPara($user)
+            ->with(['area', 'unidade', 'setor', 'user', 'ativo', 'atendimento.tecnico'])
+            ->when(
+                $buscaFiltro !== '',
+                function ($query) use ($buscaFiltro) {
+                    $query->where(function ($query) use ($buscaFiltro) {
+                        $query->where('titulo', 'like', "%{$buscaFiltro}%")
+                            ->orWhere('descricao', 'like', "%{$buscaFiltro}%");
+
+                        if (ctype_digit($buscaFiltro)) {
+                            $query->orWhere('id', (int) $buscaFiltro);
+                        }
+                    });
+                },
+            )
+            ->when(
+                array_key_exists($statusFiltro, Chamado::STATUSES),
+                fn ($query) => $query->where('status', $statusFiltro),
+            )
+            ->when(
+                array_key_exists($prioridadeFiltro, Chamado::PRIORIDADES),
+                fn ($query) => $query->where('prioridade', $prioridadeFiltro),
+            )
+            ->when(
+                $unidadeFiltro,
+                fn ($query, $unidadeId) => $query->where('unidade_id', $unidadeId),
+            )
+            ->when(
+                $areaFiltro,
+                fn ($query, $areaId) => $query->where('area_id', $areaId),
+            )
+>>>>>>> 615a019 (Melhorias)
             ->latest()
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
+
+        $unidades = $user->temVisaoRestritaDeChamados()
+            ? Unidade::whereIn('id', $user->unidadesVisiveisIds())->orderBy('nome')->get(['id', 'nome'])
+            : Unidade::orderBy('nome')->get(['id', 'nome']);
 
         return Inertia::render('Chamados/Index', [
             'chamados' => $chamados,
+            'unidades' => $unidades,
+            'areas' => Area::orderBy('nome')->get(['id', 'nome']),
+            'filtros' => [
+                'q' => $buscaFiltro,
+                'status' => $statusFiltro,
+                'prioridade' => $prioridadeFiltro,
+                'unidade' => $unidadeFiltro,
+                'area' => $areaFiltro,
+            ],
         ]);
     }
 
@@ -154,6 +211,7 @@ class ChamadoController extends Controller
         ]);
 
         $user = request()->user();
+<<<<<<< HEAD
         $podeIniciarAtendimento = $user !== null && $user->podeIniciarAtendimentoEm($chamado);
         $podeDesignarTecnico = $user !== null
             && $podeIniciarAtendimento
@@ -174,6 +232,81 @@ class ChamadoController extends Controller
             'tecnicosDaArea' => $tecnicosDaArea,
             'podeAtender' => $user !== null && $chamado->podeSerAtendidoPor($user),
             'podeInteragir' => $user !== null && $user->podeRegistrarHistoricoEm($chamado),
+=======
+
+        return Inertia::render('Chamados/Show', [
+            'chamado' => $chamado,
+            'podeAtender' => $chamado->podeSerAtendidoPor($user),
+            'podeGerenciar' => $user->podeAcessarItem('chamados') && $chamado->podeGerenciarPor($user),
+>>>>>>> 615a019 (Melhorias)
         ]);
+    }
+
+    /**
+     * Marca um chamado aberto como em andamento.
+     */
+    public function iniciar(Request $request, Chamado $chamado): RedirectResponse
+    {
+        abort_unless($chamado->podeGerenciarPor($request->user()), 403);
+
+        $iniciado = DB::transaction(function () use ($chamado, $request): bool {
+            $chamadoBloqueado = Chamado::query()->whereKey($chamado->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($chamadoBloqueado->status !== 'aberto') {
+                return false;
+            }
+
+            $chamadoBloqueado->update(['status' => 'em_andamento']);
+
+            $chamadoBloqueado->historicos()->create([
+                'user_id' => $request->user()->id,
+                'tipo' => 'status',
+                'descricao' => 'Chamado colocado em andamento por '.$request->user()->name.'.',
+            ]);
+
+            return true;
+        });
+
+        if (! $iniciado) {
+            return back()->with('error', 'Somente chamados abertos podem ser colocados em andamento.');
+        }
+
+        return back()->with('success', 'Chamado marcado como em andamento.');
+    }
+
+    /**
+     * Cancela um chamado ainda não concluído.
+     */
+    public function cancelar(Request $request, Chamado $chamado): RedirectResponse
+    {
+        abort_unless($chamado->podeGerenciarPor($request->user()), 403);
+
+        $cancelado = DB::transaction(function () use ($chamado, $request): bool {
+            $chamadoBloqueado = Chamado::query()->whereKey($chamado->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! in_array($chamadoBloqueado->status, ['aberto', 'em_andamento'], true)) {
+                return false;
+            }
+
+            if ($chamadoBloqueado->atendimento()->exists()) {
+                return false;
+            }
+
+            $chamadoBloqueado->update(['status' => 'cancelado']);
+
+            $chamadoBloqueado->historicos()->create([
+                'user_id' => $request->user()->id,
+                'tipo' => 'status',
+                'descricao' => 'Chamado cancelado por '.$request->user()->name.'.',
+            ]);
+
+            return true;
+        });
+
+        if (! $cancelado) {
+            return back()->with('error', 'Este chamado não pode mais ser cancelado.');
+        }
+
+        return back()->with('success', 'Chamado cancelado.');
     }
 }

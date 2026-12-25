@@ -81,7 +81,7 @@ function submit(): void {
                         <div v-if="chamado.ativo" class="px-5 py-3.5">
                             <dt class="text-slate-500">Ativo</dt>
                             <dd class="mt-1 font-semibold text-slate-900">{{ chamado.ativo.descricao }}</dd>
-                            <dd class="text-xs text-slate-400">{{ chamado.ativo.tipo_ativo?.nome }}</dd>
+                            <dd class="text-xs text-slate-500">{{ chamado.ativo.tipo_ativo?.nome }}</dd>
                         </div>
                     </dl>
                     <div class="border-t border-slate-100 px-5 py-4">
@@ -124,7 +124,7 @@ function submit(): void {
                                 </option>
                             </select>
                             <FieldError :message="form.errors.definicao_problema_id" />
-                            <p class="mt-1.5 text-xs text-slate-400">
+                            <p class="mt-1.5 text-xs text-slate-500">
                                 Definições cadastradas para a área {{ chamado.area?.nome }}.
                                 <Link
                                     v-if="definicoes.length === 0 && pode('definicoes')"
@@ -149,7 +149,7 @@ function submit(): void {
                                 required
                                 maxlength="5000"
                                 placeholder="Descreva a situação encontrada no local antes do atendimento."
-                                class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                                class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                                 :class="form.errors.descricao_situacao ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                             ></textarea>
                             <FieldError :message="form.errors.descricao_situacao" />
@@ -167,7 +167,7 @@ function submit(): void {
                                 required
                                 maxlength="5000"
                                 placeholder="Descreva o problema identificado e o que foi feito para resolvê-lo."
-                                class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                                class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                                 :class="form.errors.descricao_problema ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                             ></textarea>
                             <FieldError :message="form.errors.descricao_problema" />
@@ -181,7 +181,7 @@ function submit(): void {
                     </div>
 
                     <div class="p-6">
-                        <p class="mb-4 text-xs text-slate-400">
+                        <p class="mb-4 text-xs text-slate-500">
                             Informe a quantidade utilizada de cada material. Deixe em branco ou zero quando não utilizado.
                         </p>
 
@@ -209,7 +209,7 @@ function submit(): void {
                                     <label :for="`material-${material.id}`" class="flex items-start justify-between gap-3">
                                         <span>
                                             <span class="block text-sm font-semibold text-slate-800">{{ material.nome }}</span>
-                                            <span class="block text-xs text-slate-400">Unidade: {{ material.unidade_medida }}</span>
+                                            <span class="block text-xs text-slate-500">Unidade: {{ material.unidade_medida }}</span>
                                             <span
                                                 v-if="material.recomendado"
                                                 class="mt-1.5 inline-flex items-center rounded-full bg-brand-light px-2 py-0.5 text-[11px] font-semibold text-brand"

@@ -88,7 +88,11 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+<<<<<<< HEAD
      * Áreas atribuídas ao supervisor.
+=======
+     * Áreas cujos chamados o supervisor pode acompanhar e interagir.
+>>>>>>> 615a019 (Melhorias)
      */
     public function areasSupervisionadas(): BelongsToMany
     {
@@ -120,6 +124,34 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+<<<<<<< HEAD
+=======
+     * IDs das áreas que o supervisor pode acompanhar.
+     *
+     * @return array<int, int>
+     */
+    public function areasSupervisionadasIds(): array
+    {
+        return $this->areasSupervisionadas()
+            ->pluck('areas.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Indica se o supervisor é responsável pela área informada.
+     */
+    public function supervisionaArea(int|string|null $areaId): bool
+    {
+        if ($areaId === null) {
+            return false;
+        }
+
+        return in_array((int) $areaId, $this->areasSupervisionadasIds(), true);
+    }
+
+    /**
+>>>>>>> 615a019 (Melhorias)
      * Indica se o usuário pode abrir chamados para qualquer unidade/setor.
      * Técnicos, admins e super admins não ficam restritos ao próprio cadastro.
      */
@@ -142,6 +174,15 @@ class User extends Authenticatable implements FilamentUser
     public function temVisaoRestritaDeChamados(): bool
     {
         return $this->hasRole('usuario') && ! $this->podeAbrirChamadoParaQualquerUnidade();
+    }
+
+    /**
+     * Indica se a visualização de chamados está limitada às áreas supervisionadas.
+     */
+    public function temVisaoSupervisionadaDeChamados(): bool
+    {
+        return $this->isSupervisor()
+            && ! $this->hasAnyRole(['super_admin', 'admin', 'panel_user', 'tecnico']);
     }
 
     /**
@@ -171,6 +212,7 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+<<<<<<< HEAD
      * Indica se a visualização de chamados está limitada às áreas atribuídas.
      */
     public function temVisaoRestritaPorAreas(): bool
@@ -189,6 +231,49 @@ class User extends Authenticatable implements FilamentUser
             ->pluck('areas.id')
             ->map(fn ($id) => (int) $id)
             ->all();
+=======
+     * @var array<string, array<string, mixed>>|null
+     */
+    private ?array $acessosPermitidosCache = null;
+
+    private ?string $acessosPermitidosChave = null;
+
+    /**
+     * Indica se o usuário possui visão restrita (somente próprios registros ou
+     * unidades marcadas). Vale para chamados e checklists.
+     */
+    public function temVisaoRestrita(): bool
+    {
+        return $this->temVisaoRestritaDeChamados();
+    }
+
+    /**
+     * Indica se o usuário pode visualizar o checklist informado.
+     */
+    public function podeVisualizarChecklist(Checklist $checklist): bool
+    {
+        if (! $this->temVisaoRestrita()) {
+            return true;
+        }
+
+        if ((int) $checklist->user_id === (int) $this->id) {
+            return true;
+        }
+
+        return in_array((int) $checklist->unidade_id, $this->unidadesVisiveisIds(), true);
+    }
+
+    /**
+     * Indica se o usuário pode gerenciar o checklist (editar, excluir, itens e anexos).
+     */
+    public function podeGerenciarChecklist(Checklist $checklist): bool
+    {
+        if (! $this->temVisaoRestrita()) {
+            return true;
+        }
+
+        return (int) $checklist->user_id === (int) $this->id;
+>>>>>>> 615a019 (Melhorias)
     }
 
     /**
@@ -196,6 +281,7 @@ class User extends Authenticatable implements FilamentUser
      */
     public function podeVisualizarChamado(Chamado $chamado): bool
     {
+<<<<<<< HEAD
         if ($this->temVisaoRestritaPorAreas()) {
             return in_array((int) $chamado->area_id, $this->areasSupervisionadasIds(), true);
         }
@@ -204,11 +290,40 @@ class User extends Authenticatable implements FilamentUser
             return true;
         }
 
+=======
+>>>>>>> 615a019 (Melhorias)
         if ((int) $chamado->user_id === (int) $this->id) {
             return true;
         }
 
-        return in_array((int) $chamado->unidade_id, $this->unidadesVisiveisIds(), true);
+        $visaoRestrita = $this->temVisaoRestritaDeChamados();
+        $visaoSupervisionada = $this->temVisaoSupervisionadaDeChamados();
+
+        if (! $visaoRestrita && ! $visaoSupervisionada) {
+            return true;
+        }
+
+        if ($visaoRestrita && in_array((int) $chamado->unidade_id, $this->unidadesVisiveisIds(), true)) {
+            return true;
+        }
+
+        if ($visaoSupervisionada && $this->supervisionaArea($chamado->area_id)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Indica se o usuário pode registrar interações no chamado informado.
+     */
+    public function podeInteragirNoChamado(Chamado $chamado): bool
+    {
+        if (! $this->podeAcessarItem('interacoes') && ! $this->podeAcessarItem('chamados')) {
+            return false;
+        }
+
+        return $chamado->podeReceberInteracaoDe($this);
     }
 
     /**
@@ -297,20 +412,31 @@ class User extends Authenticatable implements FilamentUser
      */
     public function acessosPermitidos(): array
     {
+        $chave = (string) json_encode([
+            $this->acessos,
+            $this->getRoleNames()->sort()->values()->all(),
+        ]);
+
+        if ($this->acessosPermitidosCache !== null && $this->acessosPermitidosChave === $chave) {
+            return $this->acessosPermitidosCache;
+        }
+
         $itens = $this->catalogoDeAcessos();
 
         if (is_array($this->acessos)) {
-            return array_intersect_key($itens, array_flip($this->acessos));
+            $acessos = array_intersect_key($itens, array_flip($this->acessos));
+        } elseif ($this->getRoleNames()->isEmpty()) {
+            $acessos = $itens;
+        } else {
+            $acessos = array_filter(
+                $itens,
+                fn (array $item): bool => $this->hasAnyRole($item['padrao'] ?? []),
+            );
         }
 
-        if ($this->getRoleNames()->isEmpty()) {
-            return $itens;
-        }
+        $this->acessosPermitidosChave = $chave;
 
-        return array_filter(
-            $itens,
-            fn (array $item): bool => $this->hasAnyRole($item['padrao'] ?? []),
-        );
+        return $this->acessosPermitidosCache = $acessos;
     }
 
     /**

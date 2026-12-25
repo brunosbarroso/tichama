@@ -212,6 +212,11 @@ export interface ChecklistAnexoItem {
     created_at?: string;
 }
 
+export interface GaleriaAnexoEntry {
+    anexo: ChecklistAnexoItem;
+    origem: string;
+}
+
 export type ChecklistItemStatus = 'pendente' | 'em_execucao' | 'alerta' | 'concluido';
 
 export interface ChecklistItemEntry {

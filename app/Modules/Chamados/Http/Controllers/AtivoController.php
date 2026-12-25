@@ -23,6 +23,7 @@ class AtivoController extends Controller
     public function index(Request $request): InertiaResponse
     {
         $areaFiltro = $request->integer('area') ?: null;
+        $buscaFiltro = trim((string) $request->input('q', ''));
         $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
         $ativos = Ativo::with(['area:id,nome', 'tipoAtivo:id,nome', 'unidade:id,nome', 'setor:id,nome'])
@@ -30,6 +31,10 @@ class AtivoController extends Controller
             ->when(
                 $areaFiltro,
                 fn ($query, $areaId) => $query->where('area_id', $areaId),
+            )
+            ->when(
+                $buscaFiltro !== '',
+                fn ($query) => $query->where('descricao', 'like', "%{$buscaFiltro}%"),
             )
             ->orderBy('descricao')
             ->paginate(15)
@@ -39,6 +44,7 @@ class AtivoController extends Controller
             'ativos' => $ativos,
             'areas' => $areas,
             'filtros' => [
+                'q' => $buscaFiltro,
                 'area' => $areaFiltro,
             ],
         ]);

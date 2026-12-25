@@ -17,6 +17,12 @@ class ChecklistItemController extends Controller
      */
     public function store(ChecklistItemRequest $request, Checklist $checklist): RedirectResponse
     {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        if ($checklist->estaCancelado()) {
+            return back()->with('error', 'Checklist cancelado não pode receber novos itens.');
+        }
+
         $ordem = (int) $checklist->itens()->max('ordem') + 1;
 
         $checklist->itens()->create([
@@ -36,6 +42,11 @@ class ChecklistItemController extends Controller
     public function update(Request $request, Checklist $checklist, ChecklistItem $item): RedirectResponse
     {
         abort_unless((int) $item->checklist_id === (int) $checklist->id, 404);
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        if ($checklist->estaCancelado()) {
+            return back()->with('error', 'Itens de um checklist cancelado não podem ser alterados.');
+        }
 
         $dados = $request->validate([
             'descricao' => ['sometimes', 'string', 'max:255'],
@@ -76,9 +87,14 @@ class ChecklistItemController extends Controller
     /**
      * Remove um item do checklist.
      */
-    public function destroy(Checklist $checklist, ChecklistItem $item): RedirectResponse
+    public function destroy(Request $request, Checklist $checklist, ChecklistItem $item): RedirectResponse
     {
         abort_unless((int) $item->checklist_id === (int) $checklist->id, 404);
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        if ($checklist->estaCancelado()) {
+            return back()->with('error', 'Itens de um checklist cancelado não podem ser removidos.');
+        }
 
         $item->delete();
 

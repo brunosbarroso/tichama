@@ -119,7 +119,7 @@ function submit(): void {
                         <option v-for="area in areas" :key="area.id" :value="area.id">{{ area.nome }}</option>
                     </select>
                     <FieldError :message="form.errors.area_id" />
-                    <p class="mt-1.5 text-xs text-slate-400">Os ativos são filtrados por esta área ao abrir um chamado.</p>
+                    <p class="mt-1.5 text-xs text-slate-500">Os ativos são filtrados por esta área ao abrir um chamado.</p>
                 </div>
 
                 <div>
@@ -144,7 +144,7 @@ function submit(): void {
                         <option v-for="tipo in tiposDisponiveis" :key="tipo.id" :value="tipo.id">{{ tipo.nome }}</option>
                     </select>
                     <FieldError :message="form.errors.tipo_ativo_id" />
-                    <p class="mt-1.5 text-xs text-slate-400">
+                    <p class="mt-1.5 text-xs text-slate-500">
                         Os tipos são carregados conforme a área escolhida.
                         <Link href="/tipos-ativos/create" class="font-medium text-brand hover:underline">Cadastre um novo tipo</Link>.
                     </p>
@@ -190,7 +190,7 @@ function submit(): void {
                         <option v-for="setor in setoresDisponiveis" :key="setor.id" :value="setor.id">{{ setor.nome }}</option>
                     </select>
                     <FieldError :message="form.errors.setor_id" />
-                    <p class="mt-1.5 text-xs text-slate-400">Os setores são carregados conforme a unidade escolhida.</p>
+                    <p class="mt-1.5 text-xs text-slate-500">Os setores são carregados conforme a unidade escolhida.</p>
                 </div>
 
                 <div class="sm:col-span-2">
@@ -205,7 +205,7 @@ function submit(): void {
                         required
                         maxlength="2000"
                         placeholder="Descreva o ativo, modelo, patrimônio ou qualquer detalhe que ajude a identificá-lo."
-                        class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.descricao ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     ></textarea>
                     <FieldError :message="form.errors.descricao" />
@@ -251,7 +251,7 @@ function submit(): void {
                         :class="form.errors.data_garantia ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <FieldError :message="form.errors.data_garantia" />
-                    <p class="mt-1.5 text-xs text-slate-400">Data de término da garantia (opcional).</p>
+                    <p class="mt-1.5 text-xs text-slate-500">Data de término da garantia (opcional).</p>
                 </div>
             </div>
         </section>

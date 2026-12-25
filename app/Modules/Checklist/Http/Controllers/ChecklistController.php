@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -32,7 +33,9 @@ class ChecklistController extends Controller
         $statusFiltro = trim((string) $request->input('status', ''));
         $buscaFiltro = trim((string) $request->input('q', ''));
 
-        $checklists = Checklist::with(['area:id,nome', 'tipoChecklist:id,nome', 'unidade:id,nome', 'setor:id,nome', 'user:id,name,username'])
+        $checklists = Checklist::query()
+            ->visiveisPara($request->user())
+            ->with(['area:id,nome', 'tipoChecklist:id,nome', 'unidade:id,nome', 'setor:id,nome', 'user:id,name,username'])
             ->withCount([
                 'itens',
                 'itens as itens_concluidos_count' => fn ($query) => $query->where('concluido', true),
@@ -121,6 +124,8 @@ class ChecklistController extends Controller
      */
     public function show(Request $request, Checklist $checklist): InertiaResponse
     {
+        abort_unless($request->user()->podeVisualizarChecklist($checklist), 403);
+
         $checklist->load([
             'area:id,nome',
             'tipoChecklist:id,nome',
@@ -133,7 +138,12 @@ class ChecklistController extends Controller
             'chamados.unidade:id,nome',
         ]);
 
+<<<<<<< HEAD
         $chamadosDisponiveis = Chamado::visiveisPara($request->user())
+=======
+        $chamadosDisponiveis = Chamado::query()
+            ->visiveisPara($request->user())
+>>>>>>> 615a019 (Melhorias)
             ->with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome'])
             ->where('unidade_id', $checklist->unidade_id)
             ->whereNotIn('id', $checklist->chamados->pluck('id'))
@@ -150,8 +160,10 @@ class ChecklistController extends Controller
     /**
      * Exibe o formulário de edição de checklist.
      */
-    public function edit(Checklist $checklist): InertiaResponse
+    public function edit(Request $request, Checklist $checklist): InertiaResponse
     {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
         return Inertia::render('Checklists/Edit', [
             'checklist' => $checklist,
             ...$this->dadosFormulario($checklist),
@@ -163,11 +175,25 @@ class ChecklistController extends Controller
      */
     public function update(ChecklistRequest $request, Checklist $checklist): RedirectResponse
     {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
         $dados = $request->validated();
 
         unset($dados['itens']);
 
         $dados['status'] ??= $checklist->status;
+
+        if ($checklist->chamados()->exists()) {
+            $alterouLocalizacao = (int) $dados['area_id'] !== (int) $checklist->area_id
+                || (int) $dados['unidade_id'] !== (int) $checklist->unidade_id
+                || (int) $dados['setor_id'] !== (int) $checklist->setor_id;
+
+            if ($alterouLocalizacao) {
+                throw ValidationException::withMessages([
+                    'unidade_id' => 'Desvincule os chamados antes de alterar a unidade, o setor ou a área do checklist.',
+                ]);
+            }
+        }
 
         $checklist->update($dados);
 
@@ -184,6 +210,8 @@ class ChecklistController extends Controller
         Checklist $checklist,
         ChecklistService $service,
     ): RedirectResponse {
+        abort_unless($request->user()->podeVisualizarChecklist($checklist), 403);
+
         $copia = $service->copiar($checklist, $request->user());
 
         return redirect()
@@ -194,8 +222,10 @@ class ChecklistController extends Controller
     /**
      * Remove um checklist.
      */
-    public function destroy(Checklist $checklist): RedirectResponse
+    public function destroy(Request $request, Checklist $checklist): RedirectResponse
     {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
         $checklist->delete();
 
         return redirect()
@@ -208,6 +238,8 @@ class ChecklistController extends Controller
      */
     public function vincular(Request $request, Checklist $checklist): RedirectResponse
     {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
         $dados = $request->validate([
             'chamado_id' => [
                 'required',
@@ -219,6 +251,10 @@ class ChecklistController extends Controller
         ]);
 
         $chamado = Chamado::findOrFail($dados['chamado_id']);
+<<<<<<< HEAD
+=======
+
+>>>>>>> 615a019 (Melhorias)
         abort_unless($request->user()->podeVisualizarChamado($chamado), 403);
 
         $checklist->chamados()->syncWithoutDetaching([$chamado->id]);
@@ -229,9 +265,15 @@ class ChecklistController extends Controller
     /**
      * Remove o vínculo entre checklist e chamado.
      */
-    public function desvincular(Checklist $checklist, Chamado $chamado): RedirectResponse
+    public function desvincular(Request $request, Checklist $checklist, Chamado $chamado): RedirectResponse
     {
+<<<<<<< HEAD
         abort_unless(request()->user()->podeVisualizarChamado($chamado), 403);
+=======
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        abort_unless((int) $chamado->unidade_id === (int) $checklist->unidade_id, 404);
+>>>>>>> 615a019 (Melhorias)
 
         $checklist->chamados()->detach($chamado->id);
 
@@ -246,6 +288,8 @@ class ChecklistController extends Controller
         Checklist $checklist,
         ChecklistService $service,
     ): RedirectResponse {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
         $chamado = $service->gerarChamado($checklist, $request->user());
 
         return redirect()

@@ -41,11 +41,11 @@ function submit(): void {
                         required
                         maxlength="120"
                         placeholder="Ex.: TI"
-                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.nome ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <FieldError :message="form.errors.nome" />
-                    <p class="mt-1.5 text-xs text-slate-400">O nome da área deve ser único. O identificador (slug) é gerado automaticamente.</p>
+                    <p class="mt-1.5 text-xs text-slate-500">O nome da área deve ser único. O identificador (slug) é gerado automaticamente.</p>
                 </div>
             </div>
         </section>

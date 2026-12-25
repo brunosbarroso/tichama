@@ -202,7 +202,7 @@ function submit(): void {
                             <option v-for="unidade in unidades" :key="unidade.id" :value="unidade.id">{{ unidade.nome }}</option>
                         </select>
                         <FieldError :message="form.errors.unidade_id" />
-                        <p v-if="ehUsuarioRestrito" class="mt-1.5 text-xs text-slate-400">Definida pelo seu cadastro de usuário.</p>
+                        <p v-if="ehUsuarioRestrito" class="mt-1.5 text-xs text-slate-500">Definida pelo seu cadastro de usuário.</p>
                     </div>
 
                     <div>
@@ -227,8 +227,8 @@ function submit(): void {
                             <option v-for="setor in setoresDisponiveis" :key="setor.id" :value="setor.id">{{ setor.nome }}</option>
                         </select>
                         <FieldError :message="form.errors.setor_id" />
-                        <p v-if="ehUsuarioRestrito" class="mt-1.5 text-xs text-slate-400">Definido pelo seu cadastro de usuário.</p>
-                        <p v-else class="mt-1.5 text-xs text-slate-400">Os setores são carregados conforme a unidade escolhida.</p>
+                        <p v-if="ehUsuarioRestrito" class="mt-1.5 text-xs text-slate-500">Definido pelo seu cadastro de usuário.</p>
+                        <p v-else class="mt-1.5 text-xs text-slate-500">Os setores são carregados conforme a unidade escolhida.</p>
                     </div>
 
                     <div class="sm:col-span-3">
@@ -255,7 +255,7 @@ function submit(): void {
                             </option>
                         </select>
                         <FieldError :message="form.errors.definicao_problema_id" />
-                        <p class="mt-1.5 text-xs text-slate-400">
+                        <p class="mt-1.5 text-xs text-slate-500">
                             Os tipos são carregados a partir das definições de problema da área escolhida.
                             <Link v-if="pode('definicoes')" href="/definicoes/create" class="font-medium text-brand hover:underline">
                                 Cadastre uma definição
@@ -266,7 +266,7 @@ function submit(): void {
 
                     <div class="sm:col-span-3">
                         <label for="ativo_id" class="mb-2 block text-sm font-semibold text-slate-700">
-                            Ativo <span class="text-xs font-normal text-slate-400">(opcional)</span>
+                            Ativo <span class="text-xs font-normal text-slate-500">(opcional)</span>
                         </label>
                         <select
                             id="ativo_id"
@@ -287,7 +287,7 @@ function submit(): void {
                             </option>
                         </select>
                         <FieldError :message="form.errors.ativo_id" />
-                        <p class="mt-1.5 text-xs text-slate-400">Os ativos são carregados de acordo com a área escolhida.</p>
+                        <p class="mt-1.5 text-xs text-slate-500">Os ativos são carregados de acordo com a área escolhida.</p>
                     </div>
                 </div>
             </section>
@@ -310,7 +310,7 @@ function submit(): void {
                             required
                             maxlength="150"
                             placeholder="Resuma o problema em poucas palavras"
-                            class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                            class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                             :class="form.errors.titulo ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                         >
                         <FieldError :message="form.errors.titulo" />
@@ -328,7 +328,7 @@ function submit(): void {
                             required
                             maxlength="5000"
                             placeholder="Descreva o problema, o local exato e o que já foi verificado."
-                            class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                            class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                             :class="form.errors.descricao ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                         ></textarea>
                         <FieldError :message="form.errors.descricao" />

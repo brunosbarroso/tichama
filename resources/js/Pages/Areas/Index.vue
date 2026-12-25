@@ -1,22 +1,54 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import FiltroBuscaForm from '@/Components/FiltroBuscaForm.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import { formatDateBR } from '@/utils/formatters';
 import type { AreaItem, PaginatedData } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     areas: PaginatedData<AreaItem>;
+    filtros: {
+        q: string;
+    };
 }>();
 
-function excluir(area: AreaItem): void {
-    if (!window.confirm(`Excluir a área ${area.nome}?`)) {
-        return;
-    }
+const { ask } = useConfirm();
+const busca = ref(props.filtros.q ?? '');
 
-    router.delete(`/areas/${area.id}`, {
-        preserveScroll: true,
-    });
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() => Boolean(props.filtros.q));
+
+function aplicarFiltros(): void {
+    const params: Record<string, string> = {};
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    router.get('/areas', params, { preserveState: true, replace: true });
+}
+
+function limparFiltros(): void {
+    busca.value = '';
+    router.get('/areas', {}, { preserveState: true, replace: true });
+}
+
+function excluir(area: AreaItem): void {
+    ask(
+        { title: 'Excluir área', message: `Excluir a área ${area.nome}?`, confirmLabel: 'Excluir' },
+        () => {
+            router.delete(`/areas/${area.id}`, {
+                preserveScroll: true,
+            });
+        },
+    );
 }
 </script>
 
@@ -38,6 +70,15 @@ function excluir(area: AreaItem): void {
                 Nova área
             </Link>
         </div>
+
+        <FiltroBuscaForm
+            id="areas"
+            v-model:busca="busca"
+            placeholder="Nome ou slug da área"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        />
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="areas.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

@@ -14,7 +14,11 @@ class ChamadoHistorico extends Model
         'abertura' => 'Abertura',
         'inicio' => 'Em atendimento',
         'tecnico' => 'Técnico',
+<<<<<<< HEAD
         'supervisor' => 'Supervisor',
+=======
+        'status' => 'Status',
+>>>>>>> 615a019 (Melhorias)
         'interacao' => 'Interação',
     ];
 

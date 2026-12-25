@@ -1,9 +1,68 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { usePermissions } from '@/composables/usePermissions';
+import { formatDateBR, roleLabel, statusChamadoClasses, statusChamadoLabel, statusChecklistClasses, statusChecklistLabel } from '@/utils/formatters';
+import type { ChamadoItem, ChecklistItem } from '@/types';
+
+interface IndicadoresChamados {
+    total: number;
+    abertos: number;
+    em_andamento: number;
+    concluidos: number;
+    cancelados: number;
+    recentes: ChamadoItem[];
+}
+
+interface IndicadoresChecklists {
+    total: number;
+    abertos: number;
+    em_andamento: number;
+    concluidos: number;
+    cancelados: number;
+    atrasados: number;
+    recentes: ChecklistItem[];
+}
+
+const props = defineProps<{
+    indicadores: {
+        chamados: IndicadoresChamados | null;
+        checklists: IndicadoresChecklists | null;
+    };
+}>();
 
 const { user, pode, podeQualquer } = usePermissions();
+
+const cartoesChamados = computed(() => {
+    const dados = props.indicadores.chamados;
+    if (!dados) {
+        return [];
+    }
+
+    return [
+        { rotulo: 'Total', valor: dados.total, classes: 'text-slate-900' },
+        { rotulo: 'Abertos', valor: dados.abertos, classes: 'text-brand' },
+        { rotulo: 'Em andamento', valor: dados.em_andamento, classes: 'text-amber-700' },
+        { rotulo: 'Concluídos', valor: dados.concluidos, classes: 'text-emerald-700' },
+        { rotulo: 'Cancelados', valor: dados.cancelados, classes: 'text-slate-500' },
+    ];
+});
+
+const cartoesChecklists = computed(() => {
+    const dados = props.indicadores.checklists;
+    if (!dados) {
+        return [];
+    }
+
+    return [
+        { rotulo: 'Total', valor: dados.total, classes: 'text-slate-900' },
+        { rotulo: 'Abertos', valor: dados.abertos, classes: 'text-brand' },
+        { rotulo: 'Em andamento', valor: dados.em_andamento, classes: 'text-amber-700' },
+        { rotulo: 'Concluídos', valor: dados.concluidos, classes: 'text-emerald-700' },
+        { rotulo: 'Atrasados', valor: dados.atrasados, classes: dados.atrasados > 0 ? 'text-red-600' : 'text-slate-500' },
+    ];
+});
 </script>
 
 <template>
@@ -16,7 +75,9 @@ const { user, pode, podeQualquer } = usePermissions();
                 <p class="text-sm font-medium text-blue-100">Bem-vindo(a) de volta,</p>
                 <h1 class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{{ user?.name }}</h1>
                 <p class="mt-2 text-sm text-blue-100">
-                    @{{ user?.username }}<template v-if="user?.email"> · {{ user.email }}</template>
+                    <template v-if="user?.username">{{ user.username }}</template>
+                    <template v-if="user?.username && user?.email"> · </template>
+                    <template v-if="user?.email">{{ user.email }}</template>
                 </p>
 
                 <div class="mt-6 flex flex-wrap gap-2">
@@ -26,7 +87,7 @@ const { user, pode, podeQualquer } = usePermissions();
                             :key="role"
                             class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/20"
                         >
-                            {{ role }}
+                            {{ roleLabel(role) }}
                         </span>
                     </template>
                     <span
@@ -35,6 +96,96 @@ const { user, pode, podeQualquer } = usePermissions();
                     >
                         sem papel atribuído
                     </span>
+                </div>
+            </div>
+        </section>
+
+        <section
+            v-if="indicadores?.chamados || indicadores?.checklists"
+            class="mt-8 space-y-6"
+            aria-label="Indicadores"
+        >
+            <div v-if="indicadores.chamados" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-lg font-semibold text-slate-900">Chamados</h2>
+                    <Link href="/chamados" class="text-sm font-semibold text-brand hover:underline">Ver todos</Link>
+                </div>
+
+                <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <div
+                        v-for="cartao in cartoesChamados"
+                        :key="`chamados-${cartao.rotulo}`"
+                        class="rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
+                    >
+                        <dt class="text-xs font-medium text-slate-600">{{ cartao.rotulo }}</dt>
+                        <dd class="mt-1 text-2xl font-bold tracking-tight" :class="cartao.classes">{{ cartao.valor }}</dd>
+                    </div>
+                </dl>
+
+                <div v-if="indicadores.chamados.recentes.length > 0" class="mt-5">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Chamados recentes</h3>
+                    <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                        <li
+                            v-for="chamado in indicadores.chamados.recentes"
+                            :key="`chamado-${chamado.id}`"
+                            class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                        >
+                            <Link :href="`/chamados/${chamado.id}`" class="min-w-0 flex-1 truncate font-medium text-slate-800 hover:text-brand">
+                                #{{ chamado.id }} · {{ chamado.titulo }}
+                            </Link>
+                            <span
+                                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset"
+                                :class="statusChamadoClasses(chamado.status)"
+                            >
+                                {{ statusChamadoLabel(chamado.status) }}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div v-if="indicadores.checklists" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-lg font-semibold text-slate-900">Checklists</h2>
+                    <Link href="/checklists" class="text-sm font-semibold text-brand hover:underline">Ver todos</Link>
+                </div>
+
+                <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <div
+                        v-for="cartao in cartoesChecklists"
+                        :key="`checklists-${cartao.rotulo}`"
+                        class="rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3"
+                    >
+                        <dt class="text-xs font-medium text-slate-600">{{ cartao.rotulo }}</dt>
+                        <dd class="mt-1 text-2xl font-bold tracking-tight" :class="cartao.classes">{{ cartao.valor }}</dd>
+                    </div>
+                </dl>
+
+                <div v-if="indicadores.checklists.recentes.length > 0" class="mt-5">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Checklists recentes</h3>
+                    <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                        <li
+                            v-for="checklist in indicadores.checklists.recentes"
+                            :key="`checklist-${checklist.id}`"
+                            class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                        >
+                            <div class="min-w-0 flex-1">
+                                <Link :href="`/checklists/${checklist.id}`" class="block truncate font-medium text-slate-800 hover:text-brand">
+                                    #{{ checklist.id }} · {{ checklist.titulo }}
+                                </Link>
+                                <p class="text-xs text-slate-500">
+                                    {{ checklist.unidade?.nome ?? '—' }} · {{ checklist.tipo_checklist?.nome ?? '—' }}
+                                    <template v-if="checklist.data_fim"> · {{ formatDateBR(checklist.data_fim) }}</template>
+                                </p>
+                            </div>
+                            <span
+                                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset"
+                                :class="statusChecklistClasses(checklist.status)"
+                            >
+                                {{ statusChecklistLabel(checklist.status) }}
+                            </span>
+                        </li>
+                    </ul>
                 </div>
             </div>
         </section>
@@ -117,7 +268,7 @@ const { user, pode, podeQualquer } = usePermissions();
             </a>
 
             <div v-else class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6">
-                <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                <span class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
                     </svg>

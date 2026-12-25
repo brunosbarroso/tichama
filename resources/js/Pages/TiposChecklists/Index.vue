@@ -1,22 +1,54 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import FiltroBuscaForm from '@/Components/FiltroBuscaForm.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import { formatDateBR } from '@/utils/formatters';
 import type { PaginatedData, TipoChecklistItem } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     tipos: PaginatedData<TipoChecklistItem>;
+    filtros: {
+        q: string;
+    };
 }>();
 
-function excluir(tipo: TipoChecklistItem): void {
-    if (!window.confirm(`Excluir o tipo ${tipo.nome}?`)) {
-        return;
-    }
+const { ask } = useConfirm();
+const busca = ref(props.filtros.q ?? '');
 
-    router.delete(`/tipos-checklists/${tipo.id}`, {
-        preserveScroll: true,
-    });
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() => Boolean(props.filtros.q));
+
+function aplicarFiltros(): void {
+    const params: Record<string, string> = {};
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    router.get('/tipos-checklists', params, { preserveState: true, replace: true });
+}
+
+function limparFiltros(): void {
+    busca.value = '';
+    router.get('/tipos-checklists', {}, { preserveState: true, replace: true });
+}
+
+function excluir(tipo: TipoChecklistItem): void {
+    ask(
+        { title: 'Excluir tipo de checklist', message: `Excluir o tipo ${tipo.nome}?`, confirmLabel: 'Excluir' },
+        () => {
+            router.delete(`/tipos-checklists/${tipo.id}`, {
+                preserveScroll: true,
+            });
+        },
+    );
 }
 </script>
 
@@ -46,6 +78,15 @@ function excluir(tipo: TipoChecklistItem): void {
                 Novo tipo
             </Link>
         </div>
+
+        <FiltroBuscaForm
+            id="tipos-checklists"
+            v-model:busca="busca"
+            placeholder="Nome do tipo"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        />
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="tipos.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

@@ -1,22 +1,94 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import FiltroBuscaForm from '@/Components/FiltroBuscaForm.vue';
 import { usePermissions } from '@/composables/usePermissions';
 import {
+    CHAMADO_PRIORIDADES,
+    CHAMADO_STATUSES,
     formatDateTimeBR,
     prioridadeClasses,
     prioridadeLabel,
     statusChamadoClasses,
     statusChamadoLabel,
 } from '@/utils/formatters';
-import type { ChamadoItem, PaginatedData } from '@/types';
+import type { AreaItem, ChamadoItem, PaginatedData, UnidadeItem } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     chamados: PaginatedData<ChamadoItem>;
+    unidades: UnidadeItem[];
+    areas: AreaItem[];
+    filtros: {
+        q: string;
+        status: string;
+        prioridade: string;
+        unidade: number | null;
+        area: number | null;
+    };
 }>();
 
+<<<<<<< HEAD
 const { user, pode } = usePermissions();
+=======
+const { pode } = usePermissions();
+
+const busca = ref(props.filtros.q ?? '');
+const status = ref(props.filtros.status ?? '');
+const prioridade = ref(props.filtros.prioridade ?? '');
+const unidade = ref<string | number>(props.filtros.unidade ?? '');
+const area = ref<string | number>(props.filtros.area ?? '');
+
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+        status.value = novosFiltros.status ?? '';
+        prioridade.value = novosFiltros.prioridade ?? '';
+        unidade.value = novosFiltros.unidade ?? '';
+        area.value = novosFiltros.area ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() =>
+    Boolean(props.filtros.q || props.filtros.status || props.filtros.prioridade || props.filtros.unidade || props.filtros.area),
+);
+
+function aplicarFiltros(): void {
+    const params: Record<string, string | number> = {};
+
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    if (status.value) {
+        params.status = status.value;
+    }
+    if (prioridade.value) {
+        params.prioridade = prioridade.value;
+    }
+    if (unidade.value) {
+        params.unidade = unidade.value;
+    }
+    if (area.value) {
+        params.area = area.value;
+    }
+
+    router.get('/chamados', params, {
+        preserveState: true,
+        replace: true,
+    });
+}
+
+function limparFiltros(): void {
+    busca.value = '';
+    status.value = '';
+    prioridade.value = '';
+    unidade.value = '';
+    area.value = '';
+    router.get('/chamados', {}, { preserveState: true, replace: true });
+}
+>>>>>>> 615a019 (Melhorias)
 </script>
 
 <template>
@@ -47,6 +119,72 @@ const { user, pode } = usePermissions();
                 Novo chamado
             </Link>
         </div>
+
+        <FiltroBuscaForm
+            id="chamados"
+            v-model:busca="busca"
+            placeholder="Título, descrição ou nº do chamado"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        >
+            <div class="lg:min-w-36">
+                <label for="filtro-chamados-status" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Status
+                </label>
+                <select
+                    id="filtro-chamados-status"
+                    v-model="status"
+                    name="status"
+                    class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                >
+                    <option value="">Todos</option>
+                    <option v-for="(rotulo, valor) in CHAMADO_STATUSES" :key="valor" :value="valor">{{ rotulo }}</option>
+                </select>
+            </div>
+            <div class="lg:min-w-36">
+                <label for="filtro-chamados-prioridade" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Prioridade
+                </label>
+                <select
+                    id="filtro-chamados-prioridade"
+                    v-model="prioridade"
+                    name="prioridade"
+                    class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                >
+                    <option value="">Todas</option>
+                    <option v-for="(rotulo, valor) in CHAMADO_PRIORIDADES" :key="valor" :value="valor">{{ rotulo }}</option>
+                </select>
+            </div>
+            <div class="lg:min-w-36">
+                <label for="filtro-chamados-unidade" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Unidade
+                </label>
+                <select
+                    id="filtro-chamados-unidade"
+                    v-model="unidade"
+                    name="unidade"
+                    class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                >
+                    <option value="">Todas</option>
+                    <option v-for="item in unidades" :key="item.id" :value="item.id">{{ item.nome }}</option>
+                </select>
+            </div>
+            <div class="lg:min-w-36">
+                <label for="filtro-chamados-area" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Área
+                </label>
+                <select
+                    id="filtro-chamados-area"
+                    v-model="area"
+                    name="area"
+                    class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                >
+                    <option value="">Todas</option>
+                    <option v-for="item in areas" :key="item.id" :value="item.id">{{ item.nome }}</option>
+                </select>
+            </div>
+        </FiltroBuscaForm>
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="chamados.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -96,12 +234,12 @@ const { user, pode } = usePermissions();
                             <p class="mt-1 text-xs text-slate-500">
                                 {{ chamado.unidade?.nome ?? '—' }} · {{ chamado.setor?.nome ?? '—' }}
                             </p>
-                            <p v-if="chamado.ativo" class="mt-0.5 text-xs text-slate-400">
+                            <p v-if="chamado.ativo" class="mt-0.5 text-xs text-slate-500">
                                 Ativo: {{ chamado.ativo.descricao }}
                             </p>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                             <span>Aberto por {{ chamado.user?.name ?? 'usuário removido' }}</span>
                             <span>{{ formatDateTimeBR(chamado.created_at) }}</span>
                         </div>
@@ -126,10 +264,10 @@ const { user, pode } = usePermissions();
                                     <Link :href="`/chamados/${chamado.id}`" class="font-semibold text-slate-900 transition hover:text-brand">
                                         #{{ chamado.id }} · {{ chamado.titulo }}
                                     </Link>
-                                    <p class="mt-0.5 text-xs text-slate-400">
+                                    <p class="mt-0.5 text-xs text-slate-500">
                                         Aberto por {{ chamado.user?.name ?? 'usuário removido' }}
                                     </p>
-                                    <p v-if="chamado.ativo" class="mt-0.5 text-xs text-slate-400">
+                                    <p v-if="chamado.ativo" class="mt-0.5 text-xs text-slate-500">
                                         Ativo: {{ chamado.ativo.descricao }}
                                     </p>
                                 </td>
@@ -140,7 +278,7 @@ const { user, pode } = usePermissions();
                                 </td>
                                 <td class="px-5 py-4">
                                     <p class="font-medium text-slate-800">{{ chamado.unidade?.nome ?? '—' }}</p>
-                                    <p class="text-xs text-slate-400">{{ chamado.setor?.nome ?? '—' }}</p>
+                                    <p class="text-xs text-slate-500">{{ chamado.setor?.nome ?? '—' }}</p>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4">
                                     <span
@@ -157,7 +295,7 @@ const { user, pode } = usePermissions();
                                     >
                                         {{ statusChamadoLabel(chamado.status) }}
                                     </span>
-                                    <p v-if="chamado.atendimento?.tecnico" class="mt-1 text-xs text-slate-400">
+                                    <p v-if="chamado.atendimento?.tecnico" class="mt-1 text-xs text-slate-500">
                                         por {{ chamado.atendimento.tecnico.name }}
                                     </p>
                                 </td>

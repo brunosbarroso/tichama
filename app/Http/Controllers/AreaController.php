@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\AreaRequest;
 use App\Models\Area;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -14,14 +15,29 @@ class AreaController extends Controller
     /**
      * Lista as áreas cadastradas.
      */
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
+        $buscaFiltro = trim((string) $request->input('q', ''));
+
         $areas = Area::withCount(['chamados', 'ativos', 'tiposAtivos', 'definicoesProblemas', 'tecnicos'])
+            ->when(
+                $buscaFiltro !== '',
+                function ($query) use ($buscaFiltro) {
+                    $query->where(function ($query) use ($buscaFiltro) {
+                        $query->where('nome', 'like', "%{$buscaFiltro}%")
+                            ->orWhere('slug', 'like', "%{$buscaFiltro}%");
+                    });
+                },
+            )
             ->orderBy('nome')
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
 
         return Inertia::render('Areas/Index', [
             'areas' => $areas,
+            'filtros' => [
+                'q' => $buscaFiltro,
+            ],
         ]);
     }
 

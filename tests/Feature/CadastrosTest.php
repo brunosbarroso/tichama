@@ -10,6 +10,7 @@ use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\Material;
 use App\Modules\Chamados\Models\TipoAtivo;
+use App\Modules\Checklist\Models\TipoChecklist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -550,6 +551,107 @@ class CadastrosTest extends TestCase
      *
      * @param  array<string, mixed>  $atributos
      */
+    public function test_listagens_de_cadastros_filtram_por_busca_e_area(): void
+    {
+        $outraArea = Area::create(['nome' => 'Manutenção', 'slug' => 'manutencao']);
+        $outraUnidade = Unidade::create(['nome' => 'Filial']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Oficina']);
+
+        $tipoArea = $this->criarTipo(['nome' => 'Notebook']);
+        $tipoFora = $this->criarTipo(['area_id' => $outraArea->id, 'nome' => 'Notebook Dell']);
+
+        $ativoArea = $this->criarAtivo($tipoFora, [
+            'area_id' => $outraArea->id,
+            'descricao' => 'Notebook Dell 5420',
+        ]);
+        $this->criarAtivo($tipoArea, ['descricao' => 'Cadeira giratória']);
+
+        $definicaoArea = DefinicaoProblema::create(['area_id' => $outraArea->id, 'nome' => 'Tela quebrada']);
+        DefinicaoProblema::create(['area_id' => $this->area->id, 'nome' => 'Sem rede']);
+
+        $material = Material::create(['nome' => 'Toner preto', 'unidade_medida' => 'un', 'descricao' => 'Cartucho']);
+        Material::create(['nome' => 'Cabo HDMI', 'unidade_medida' => 'un', 'descricao' => 'Cabo 2m']);
+
+        $this->actingAs($this->user)
+            ->get(route('areas.index', ['q' => 'Manut']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('areas.data', 1)
+                ->where('areas.data.0.id', $outraArea->id)
+                ->where('filtros.q', 'Manut')
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('unidades.index', ['q' => 'Fili']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('unidades.data', 1)
+                ->where('unidades.data.0.id', $outraUnidade->id)
+                ->where('filtros.q', 'Fili')
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('tipos-ativos.index', ['q' => 'Dell', 'area' => $outraArea->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('tipos.data', 1)
+                ->where('tipos.data.0.id', $tipoFora->id)
+                ->where('filtros.q', 'Dell')
+                ->where('filtros.area', $outraArea->id)
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('ativos.index', ['q' => 'Dell', 'area' => $outraArea->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('ativos.data', 1)
+                ->where('ativos.data.0.id', $ativoArea->id)
+                ->where('filtros.q', 'Dell')
+                ->where('filtros.area', $outraArea->id)
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('definicoes.index', ['q' => 'Tela', 'area' => $outraArea->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('definicoes.data', 1)
+                ->where('definicoes.data.0.id', $definicaoArea->id)
+                ->where('filtros.q', 'Tela')
+                ->where('filtros.area', $outraArea->id)
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('materiais.index', ['q' => 'Toner']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('materiais.data', 1)
+                ->where('materiais.data.0.id', $material->id)
+                ->where('filtros.q', 'Toner')
+            );
+
+        $this->actingAs($this->user)
+            ->get(route('setores.index', ['q' => 'Ofic', 'unidade' => $outraUnidade->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('setores.data', 1)
+                ->where('setores.data.0.id', $outroSetor->id)
+                ->where('filtros.q', 'Ofic')
+                ->where('filtros.unidade', $outraUnidade->id)
+            );
+
+        TipoChecklist::create(['nome' => 'Preventiva']);
+        TipoChecklist::create(['nome' => 'Corretiva']);
+
+        $this->actingAs($this->user)
+            ->get(route('tipos-checklists.index', ['q' => 'Prevent']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('tipos.data', 1)
+                ->where('tipos.data.0.nome', 'Preventiva')
+                ->where('filtros.q', 'Prevent')
+            );
+    }
+
     private function criarTipo(array $atributos = []): TipoAtivo
     {
         return TipoAtivo::create([

@@ -92,14 +92,30 @@ export const HISTORICO_TIPOS: Record<string, string> = {
     abertura: 'Abertura',
     inicio: 'Em atendimento',
     tecnico: 'Atendimento',
+<<<<<<< HEAD
     supervisor: 'Supervisor',
     interacao: 'Interação',
+=======
+    status: 'Status',
+>>>>>>> 615a019 (Melhorias)
 };
 
 export const ATIVO_PROPRIEDADES: Record<string, string> = {
     proprio: 'Próprio',
     alugado: 'Alugado',
 };
+
+export const ROLE_LABELS: Record<string, string> = {
+    super_admin: 'Super administrador',
+    admin: 'Administrador',
+    panel_user: 'Painel administrativo',
+    tecnico: 'Técnico',
+    usuario: 'Usuário',
+};
+
+export function roleLabel(role: string): string {
+    return ROLE_LABELS[role] ?? role;
+}
 
 export const CHECKLIST_STATUSES: Record<string, string> = {
     aberto: 'Aberto',

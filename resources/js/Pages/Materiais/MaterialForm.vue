@@ -57,11 +57,11 @@ function submit(): void {
                         required
                         maxlength="120"
                         placeholder="Ex.: Cabo de rede"
-                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.nome ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <FieldError :message="form.errors.nome" />
-                    <p class="mt-1.5 text-xs text-slate-400">O nome do material deve ser único.</p>
+                    <p class="mt-1.5 text-xs text-slate-500">O nome do material deve ser único.</p>
                 </div>
 
                 <div>
@@ -77,7 +77,7 @@ function submit(): void {
                         required
                         maxlength="20"
                         placeholder="Ex.: un"
-                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.unidade_medida ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     >
                     <datalist id="unidades-medida">
@@ -100,7 +100,7 @@ function submit(): void {
                         rows="3"
                         maxlength="2000"
                         placeholder="Detalhes, marca, especificação ou observações sobre o material."
-                        class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                        class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                         :class="form.errors.descricao ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                     ></textarea>
                     <FieldError :message="form.errors.descricao" />
@@ -108,7 +108,7 @@ function submit(): void {
 
                 <div class="sm:col-span-2">
                     <span class="mb-2 block text-sm font-semibold text-slate-700">Tipos de ativo atendidos</span>
-                    <p class="mb-3 text-xs text-slate-400">
+                    <p class="mb-3 text-xs text-slate-500">
                         Opcional. Marque os tipos de ativo para os quais este material é recomendado. Ele aparecerá destacado no atendimento desses ativos.
                     </p>
 
@@ -124,7 +124,7 @@ function submit(): void {
                         <fieldset v-for="area in areas" :key="area.id" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                             <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ area.nome }}</legend>
 
-                            <p v-if="!area.tipos_ativos || area.tipos_ativos.length === 0" class="text-xs text-slate-400">
+                            <p v-if="!area.tipos_ativos || area.tipos_ativos.length === 0" class="text-xs text-slate-500">
                                 Nenhum tipo cadastrado nesta área.
                             </p>
 

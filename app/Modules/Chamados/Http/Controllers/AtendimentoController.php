@@ -106,11 +106,24 @@ class AtendimentoController extends Controller
 
         $dados = $request->validated();
 
+<<<<<<< HEAD
         $tecnico = $chamado->tecnico ?? $request->user();
 
         DB::transaction(function () use ($chamado, $request, $dados, $tecnico) {
             $atendimento = $chamado->atendimento()->create([
                 'tecnico_id' => $tecnico->id,
+=======
+        $registrado = DB::transaction(function () use ($chamado, $request, $dados): bool {
+            // Bloqueia a linha do chamado para evitar dois atendimentos simultâneos.
+            $chamadoBloqueado = Chamado::query()->whereKey($chamado->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($chamadoBloqueado->status === 'cancelado' || $chamadoBloqueado->atendimento()->exists()) {
+                return false;
+            }
+
+            $atendimento = $chamadoBloqueado->atendimento()->create([
+                'tecnico_id' => $request->user()->id,
+>>>>>>> 615a019 (Melhorias)
                 'definicao_problema_id' => $dados['definicao_problema_id'],
                 'descricao_situacao' => $dados['descricao_situacao'],
                 'descricao_problema' => $dados['descricao_problema'],
@@ -134,14 +147,22 @@ class AtendimentoController extends Controller
                 $atendimento->materiais()->sync($materiais);
             }
 
-            $chamado->update(['status' => 'concluido']);
+            $chamadoBloqueado->update(['status' => 'concluido']);
 
-            $chamado->historicos()->create([
+            $chamadoBloqueado->historicos()->create([
                 'user_id' => $request->user()->id,
                 'tipo' => 'tecnico',
                 'descricao' => 'Técnico '.$tecnico->name.' cadastrado no chamado.',
             ]);
+
+            return true;
         });
+
+        if (! $registrado) {
+            return redirect()
+                ->route('chamados.show', $chamado)
+                ->with('error', 'Este chamado já possui um atendimento registrado ou foi cancelado.');
+        }
 
         return redirect()
             ->route('chamados.show', $chamado)

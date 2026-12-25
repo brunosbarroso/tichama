@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UnidadeRequest;
 use App\Models\Unidade;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -13,14 +14,24 @@ class UnidadeController extends Controller
     /**
      * Lista as unidades cadastradas.
      */
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
+        $buscaFiltro = trim((string) $request->input('q', ''));
+
         $unidades = Unidade::withCount(['setores', 'chamados'])
+            ->when(
+                $buscaFiltro !== '',
+                fn ($query) => $query->where('nome', 'like', "%{$buscaFiltro}%"),
+            )
             ->orderBy('nome')
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
 
         return Inertia::render('Unidades/Index', [
             'unidades' => $unidades,
+            'filtros' => [
+                'q' => $buscaFiltro,
+            ],
         ]);
     }
 

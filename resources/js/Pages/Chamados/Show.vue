@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import { usePermissions } from '@/composables/usePermissions';
 import {
     formatDateTimeBR,
@@ -19,12 +20,20 @@ const props = defineProps<{
     podeDesignarTecnico: boolean;
     tecnicosDaArea: TecnicoItem[];
     podeAtender: boolean;
+<<<<<<< HEAD
     podeInteragir: boolean;
 }>();
 
 const { pode } = usePermissions();
 const form = useForm({ descricao: '' });
 const iniciarForm = useForm({ tecnico_id: '' as number | '' });
+=======
+    podeGerenciar: boolean;
+}>();
+
+const { pode } = usePermissions();
+const { ask } = useConfirm();
+>>>>>>> 615a019 (Melhorias)
 
 function historicoClasses(tipo: string): string {
     if (tipo === 'abertura') {
@@ -36,6 +45,7 @@ function historicoClasses(tipo: string): string {
     if (tipo === 'tecnico') {
         return 'bg-emerald-50 text-emerald-600';
     }
+<<<<<<< HEAD
     if (tipo === 'supervisor') {
         return 'bg-violet-50 text-violet-600';
     }
@@ -43,6 +53,9 @@ function historicoClasses(tipo: string): string {
         return 'bg-sky-50 text-sky-700';
     }
     return 'bg-slate-100 text-slate-500';
+=======
+    return 'bg-slate-100 text-slate-600';
+>>>>>>> 615a019 (Melhorias)
 }
 
 function registrarInteracao(): void {
@@ -60,6 +73,24 @@ function iniciarAtendimento(): void {
 
 function gerarChecklist(): void {
     router.post(`/chamados/${props.chamado.id}/checklist`);
+}
+
+function iniciarChamado(): void {
+    router.patch(`/chamados/${props.chamado.id}/iniciar`, {}, { preserveScroll: true });
+}
+
+function cancelarChamado(): void {
+    ask(
+        {
+            title: 'Cancelar chamado',
+            message: 'Cancelar este chamado? Esta ação não pode ser desfeita.',
+            confirmLabel: 'Cancelar chamado',
+            cancelLabel: 'Manter aberto',
+        },
+        () => {
+            router.patch(`/chamados/${props.chamado.id}/cancelar`, {}, { preserveScroll: true });
+        },
+    );
 }
 </script>
 
@@ -99,7 +130,7 @@ function gerarChecklist(): void {
                         <h1 class="mt-3 text-2xl font-bold tracking-tight text-slate-900">
                             #{{ chamado.id }} · {{ chamado.titulo }}
                         </h1>
-                        <p class="mt-1 text-sm text-slate-400">
+                        <p class="mt-1 text-sm text-slate-500">
                             Aberto em {{ formatDateTimeBR(chamado.created_at, true) }}
                         </p>
                     </div>
@@ -114,7 +145,7 @@ function gerarChecklist(): void {
                         <p class="mt-2 text-sm font-semibold text-slate-800">
                             {{ chamado.definicao_problema?.nome ?? 'Não informado' }}
                         </p>
-                        <p v-if="chamado.definicao_problema" class="mt-0.5 text-xs text-slate-400">
+                        <p v-if="chamado.definicao_problema" class="mt-0.5 text-xs text-slate-500">
                             {{ chamado.area?.nome }}
                         </p>
                     </div>
@@ -127,7 +158,7 @@ function gerarChecklist(): void {
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-6 py-4">
                         <div>
                             <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Checklists vinculados</h2>
-                            <p class="mt-1 text-xs text-slate-400">Um chamado pode gerar um ou mais checklists de acompanhamento.</p>
+                            <p class="mt-1 text-xs text-slate-500">Um chamado pode gerar um ou mais checklists de acompanhamento.</p>
                         </div>
 
                         <button
@@ -158,7 +189,7 @@ function gerarChecklist(): void {
                                 >
                                     #{{ checklist.id }} · {{ checklist.titulo }}
                                 </Link>
-                                <p class="mt-0.5 text-xs text-slate-400">
+                                <p class="mt-0.5 text-xs text-slate-500">
                                     {{ statusChecklistLabel(checklist.status) }} ·
                                     {{ (checklist.itens ?? []).filter((i) => i.concluido).length }}/{{ (checklist.itens ?? []).length }} itens concluídos
                                 </p>
@@ -186,7 +217,7 @@ function gerarChecklist(): void {
                                 <dd class="mt-1 font-semibold text-slate-900">
                                     {{ chamado.atendimento.tecnico?.name ?? 'Técnico removido' }}
                                 </dd>
-                                <dd class="text-xs text-slate-400">
+                                <dd class="text-xs text-slate-500">
                                     {{ chamado.atendimento.tecnico?.username ? `@${chamado.atendimento.tecnico.username}` : '—' }}
                                 </dd>
                             </div>
@@ -195,7 +226,7 @@ function gerarChecklist(): void {
                                 <dd class="mt-1 font-semibold text-slate-900">
                                     {{ chamado.atendimento.definicao_problema?.nome ?? '—' }}
                                 </dd>
-                                <dd class="text-xs text-slate-400">{{ chamado.area?.nome }}</dd>
+                                <dd class="text-xs text-slate-500">{{ chamado.area?.nome }}</dd>
                             </div>
                         </dl>
 
@@ -331,10 +362,10 @@ function gerarChecklist(): void {
                                     >
                                         {{ historicoTipoLabel(historico.tipo) }}
                                     </span>
-                                    <span class="text-xs text-slate-400">{{ formatDateTimeBR(historico.created_at) }}</span>
+                                    <span class="text-xs text-slate-500">{{ formatDateTimeBR(historico.created_at) }}</span>
                                 </div>
                                 <p class="mt-1.5 text-sm text-slate-700">{{ historico.descricao }}</p>
-                                <p class="mt-1 text-xs text-slate-400">
+                                <p class="mt-1 text-xs text-slate-500">
                                     {{ historico.user?.name ?? 'Usuário removido' }}
                                     <template v-if="historico.user?.username"> · @{{ historico.user.username }}</template>
                                 </p>
@@ -365,7 +396,7 @@ function gerarChecklist(): void {
                         <div v-if="chamado.ativo" class="px-5 py-3.5">
                             <dt class="text-slate-500">Ativo</dt>
                             <dd class="mt-1 font-semibold text-slate-900">{{ chamado.ativo.descricao }}</dd>
-                            <dd class="text-xs text-slate-400">{{ chamado.ativo.tipo_ativo?.nome }}</dd>
+                            <dd class="text-xs text-slate-500">{{ chamado.ativo.tipo_ativo?.nome }}</dd>
                         </div>
                     </dl>
                 </section>
@@ -395,7 +426,41 @@ function gerarChecklist(): void {
                     </dl>
                 </section>
 
+<<<<<<< HEAD
                 <template v-if="chamado.status === 'aberto'">
+=======
+                <section
+                    v-if="
+                        podeGerenciar &&
+                        ['aberto', 'em_andamento'].includes(chamado.status) &&
+                        !chamado.atendimento
+                    "
+                    class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                >
+                    <div class="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+                        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-600">Ações do chamado</h2>
+                    </div>
+                    <div class="space-y-2.5 p-5">
+                        <button
+                            v-if="chamado.status === 'aberto'"
+                            type="button"
+                            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30"
+                            @click="iniciarChamado"
+                        >
+                            Iniciar atendimento
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-100"
+                            @click="cancelarChamado"
+                        >
+                            Cancelar chamado
+                        </button>
+                    </div>
+                </section>
+
+                <template v-if="!chamado.atendimento">
+>>>>>>> 615a019 (Melhorias)
                     <section
                         v-if="podeIniciarAtendimento && podeDesignarTecnico"
                         class="overflow-hidden rounded-2xl border border-brand/20 bg-brand-light/70 p-5"

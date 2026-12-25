@@ -30,7 +30,7 @@ function formatLabel(label: string): string {
             <template v-for="(link, index) in links" :key="index">
                 <span
                     v-if="!link.url"
-                    class="inline-flex min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-400"
+                    class="inline-flex min-w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-500"
                 >
                     {{ formatLabel(link.label) }}
                 </span>

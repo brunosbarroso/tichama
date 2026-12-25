@@ -57,7 +57,11 @@ class Area extends Model
     }
 
     /**
+<<<<<<< HEAD
      * Supervisores atribuídos a esta área.
+=======
+     * Supervisores responsáveis por acompanhar os chamados desta área.
+>>>>>>> 615a019 (Melhorias)
      */
     public function supervisores(): BelongsToMany
     {

@@ -1,35 +1,67 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import { formatDateBR, propriedadeLabel } from '@/utils/formatters';
 import type { AreaItem, AtivoItem, PaginatedData } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     ativos: PaginatedData<AtivoItem>;
     areas: AreaItem[];
     filtros: {
+        q: string;
         area: number | null;
     };
 }>();
 
-function filtrarPorArea(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+const { ask } = useConfirm();
 
-    router.get('/ativos', value ? { area: value } : {}, {
+const busca = ref(props.filtros.q ?? '');
+const area = ref<string | number>(props.filtros.area ?? '');
+
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+        area.value = novosFiltros.area ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() => Boolean(props.filtros.q || props.filtros.area));
+
+function aplicarFiltros(): void {
+    const params: Record<string, string | number> = {};
+
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    if (area.value) {
+        params.area = area.value;
+    }
+
+    router.get('/ativos', params, {
         preserveState: true,
         replace: true,
     });
 }
 
-function excluir(ativo: AtivoItem): void {
-    if (!window.confirm(`Excluir o ativo ${ativo.descricao}?`)) {
-        return;
-    }
+function limparFiltros(): void {
+    busca.value = '';
+    area.value = '';
+    router.get('/ativos', {}, { preserveState: true, replace: true });
+}
 
-    router.delete(`/ativos/${ativo.id}`, {
-        preserveScroll: true,
-    });
+function excluir(ativo: AtivoItem): void {
+    ask(
+        { title: 'Excluir ativo', message: `Excluir o ativo ${ativo.descricao}?`, confirmLabel: 'Excluir' },
+        () => {
+            router.delete(`/ativos/${ativo.id}`, {
+                preserveScroll: true,
+            });
+        },
+    );
 }
 </script>
 
@@ -60,19 +92,29 @@ function excluir(ativo: AtivoItem): void {
             </div>
         </div>
 
-        <div class="mb-4 flex flex-wrap items-center gap-3">
-            <label for="filtro-area" class="text-sm font-medium text-slate-600">Filtrar por área</label>
-            <select
-                id="filtro-area"
-                name="area"
-                :value="filtros.area ?? ''"
-                class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
-                @change="filtrarPorArea"
-            >
-                <option value="">Todas as áreas</option>
-                <option v-for="area in areas" :key="area.id" :value="area.id">{{ area.nome }}</option>
-            </select>
-        </div>
+        <FiltroBuscaForm
+            id="ativos"
+            v-model:busca="busca"
+            placeholder="Descrição do ativo"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        >
+            <div class="lg:min-w-44">
+                <label for="filtro-ativos-area" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Área
+                </label>
+                <select
+                    id="filtro-ativos-area"
+                    v-model="area"
+                    name="area"
+                    class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                >
+                    <option value="">Todas as áreas</option>
+                    <option v-for="item in areas" :key="item.id" :value="item.id">{{ item.nome }}</option>
+                </select>
+            </div>
+        </FiltroBuscaForm>
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="ativos.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -121,7 +163,7 @@ function excluir(ativo: AtivoItem): void {
                                 </td>
                                 <td class="px-5 py-4">
                                     <p class="font-medium text-slate-800">{{ ativo.unidade?.nome ?? '—' }}</p>
-                                    <p class="text-xs text-slate-400">{{ ativo.setor?.nome ?? '—' }}</p>
+                                    <p class="text-xs text-slate-500">{{ ativo.setor?.nome ?? '—' }}</p>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4">
                                     <span

@@ -128,6 +128,7 @@ class Chamado extends Model
     }
 
     /**
+<<<<<<< HEAD
      * Filtra os chamados que o usuário pode visualizar.
      */
     public function scopeVisiveisPara(Builder $query, User $user): Builder
@@ -173,6 +174,83 @@ class Chamado extends Model
         }
 
         return $this->tecnico_id === null || (int) $this->tecnico_id === (int) $user->id;
+=======
+     * Restringe a consulta aos chamados que o usuário pode visualizar.
+     */
+    public function scopeVisiveisPara(Builder $query, User $user): Builder
+    {
+        $visaoRestrita = $user->temVisaoRestritaDeChamados();
+        $visaoSupervisionada = $user->temVisaoSupervisionadaDeChamados();
+
+        if (! $visaoRestrita && ! $visaoSupervisionada) {
+            return $query;
+        }
+
+        $unidades = $visaoRestrita ? $user->unidadesVisiveisIds() : [];
+        $areas = $visaoSupervisionada ? $user->areasSupervisionadasIds() : [];
+
+        return $query->where(function (Builder $query) use ($user, $unidades, $areas) {
+            $query->where('user_id', $user->id);
+
+            if ($unidades !== []) {
+                $query->orWhereIn('unidade_id', $unidades);
+            }
+
+            if ($areas !== []) {
+                $query->orWhereIn('area_id', $areas);
+            }
+        });
+    }
+
+    /**
+     * Indica se o usuário pode atender este chamado.
+     */
+    public function podeSerAtendidoPor(User $user): bool
+    {
+        if ($this->status === 'cancelado') {
+            return false;
+        }
+
+        return $user->isTecnico()
+            && $user->area_id !== null
+            && (int) $user->area_id === (int) $this->area_id;
+>>>>>>> 615a019 (Melhorias)
+    }
+
+    /**
+     * Indica se o usuário pode alterar o fluxo do chamado (iniciar/cancelar).
+     * Permitido ao solicitante, a administradores e a técnicos da área.
+     */
+    public function podeGerenciarPor(User $user): bool
+    {
+        if ((int) $this->user_id === (int) $user->id) {
+            return true;
+        }
+
+        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        return $user->isTecnico()
+            && $user->area_id !== null
+            && (int) $user->area_id === (int) $this->area_id;
+    }
+
+    /**
+     * Indica se o usuário pode registrar interações no histórico deste chamado.
+     * Permitido a supervisores das áreas atribuídas e a administradores.
+     */
+    public function podeReceberInteracaoDe(User $user): bool
+    {
+        if (! $user->podeVisualizarChamado($this)) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        return $user->isSupervisor() && $user->supervisionaArea($this->area_id);
     }
 
     /**

@@ -19,6 +19,7 @@ class SetorController extends Controller
     public function index(Request $request): InertiaResponse
     {
         $unidadeFiltro = $request->integer('unidade') ?: null;
+        $buscaFiltro = trim((string) $request->input('q', ''));
         $unidades = Unidade::orderBy('nome')->get(['id', 'nome']);
 
         $setores = Setor::with('unidade:id,nome')
@@ -26,6 +27,10 @@ class SetorController extends Controller
             ->when(
                 $unidadeFiltro,
                 fn ($query, $unidadeId) => $query->where('unidade_id', $unidadeId),
+            )
+            ->when(
+                $buscaFiltro !== '',
+                fn ($query) => $query->where('nome', 'like', "%{$buscaFiltro}%"),
             )
             ->orderBy('nome')
             ->paginate(15)
@@ -35,6 +40,7 @@ class SetorController extends Controller
             'setores' => $setores,
             'unidades' => $unidades,
             'filtros' => [
+                'q' => $buscaFiltro,
                 'unidade' => $unidadeFiltro,
             ],
         ]);

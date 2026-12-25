@@ -1,21 +1,53 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import FiltroBuscaForm from '@/Components/FiltroBuscaForm.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import type { MaterialItem, PaginatedData } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     materiais: PaginatedData<MaterialItem>;
+    filtros: {
+        q: string;
+    };
 }>();
 
-function excluir(material: MaterialItem): void {
-    if (!window.confirm(`Excluir o material ${material.nome}?`)) {
-        return;
-    }
+const { ask } = useConfirm();
+const busca = ref(props.filtros.q ?? '');
 
-    router.delete(`/materiais/${material.id}`, {
-        preserveScroll: true,
-    });
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() => Boolean(props.filtros.q));
+
+function aplicarFiltros(): void {
+    const params: Record<string, string> = {};
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    router.get('/materiais', params, { preserveState: true, replace: true });
+}
+
+function limparFiltros(): void {
+    busca.value = '';
+    router.get('/materiais', {}, { preserveState: true, replace: true });
+}
+
+function excluir(material: MaterialItem): void {
+    ask(
+        { title: 'Excluir material', message: `Excluir o material ${material.nome}?`, confirmLabel: 'Excluir' },
+        () => {
+            router.delete(`/materiais/${material.id}`, {
+                preserveScroll: true,
+            });
+        },
+    );
 }
 </script>
 
@@ -37,6 +69,15 @@ function excluir(material: MaterialItem): void {
                 Novo material
             </Link>
         </div>
+
+        <FiltroBuscaForm
+            id="materiais"
+            v-model:busca="busca"
+            placeholder="Nome, descrição ou unidade"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        />
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="materiais.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
@@ -77,7 +118,7 @@ function excluir(material: MaterialItem): void {
                                     </span>
                                 </td>
                                 <td class="px-5 py-4">
-                                    <span v-if="!material.tipos_ativos || material.tipos_ativos.length === 0" class="text-slate-400">—</span>
+                                    <span v-if="!material.tipos_ativos || material.tipos_ativos.length === 0" class="text-slate-500">—</span>
                                     <div v-else class="flex flex-wrap gap-1.5">
                                         <span
                                             v-for="tipo in material.tipos_ativos"

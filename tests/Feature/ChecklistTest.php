@@ -568,6 +568,241 @@ class ChecklistTest extends TestCase
             );
     }
 
+    public function test_usuario_restrito_de_outra_unidade_nao_visualiza_nem_gerencia_checklist(): void
+    {
+        Storage::fake('local');
+
+        $checklist = $this->criarChecklist(['Conferir filtro']);
+        $item = $checklist->itens()->firstOrFail();
+
+        $outraUnidade = Unidade::create(['nome' => 'HFA']);
+        $outroSetor = $outraUnidade->setores()->create(['nome' => 'Recepção']);
+
+        Role::findOrCreate('usuario', 'web');
+        $outroUsuario = User::factory()->create([
+            'unidade_id' => $outraUnidade->id,
+            'setor_id' => $outroSetor->id,
+            'acessos' => ['checklists', 'chamados'],
+        ]);
+        $outroUsuario->assignRole('usuario');
+
+        $dadosUpdate = [
+            'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'titulo' => 'Tentativa de alteração',
+        ];
+
+        $this->actingAs($outroUsuario)->get(route('checklists.show', $checklist))->assertForbidden();
+        $this->actingAs($outroUsuario)->get(route('checklists.edit', $checklist))->assertForbidden();
+        $this->actingAs($outroUsuario)->put(route('checklists.update', $checklist), $dadosUpdate)->assertForbidden();
+        $this->actingAs($outroUsuario)->delete(route('checklists.destroy', $checklist))->assertForbidden();
+        $this->actingAs($outroUsuario)->post(route('checklists.copiar', $checklist))->assertForbidden();
+        $this->actingAs($outroUsuario)->post(route('checklists.gerar-chamado', $checklist))->assertForbidden();
+        $this->actingAs($outroUsuario)->post(route('checklists.itens.store', $checklist), ['descricao' => 'Novo'])->assertForbidden();
+        $this->actingAs($outroUsuario)->patch(route('checklists.itens.update', [$checklist, $item]), ['descricao' => 'Alterado'])->assertForbidden();
+        $this->actingAs($outroUsuario)->delete(route('checklists.itens.destroy', [$checklist, $item]))->assertForbidden();
+        $this->actingAs($outroUsuario)->post(route('checklists.anexos.store', $checklist), [
+            'arquivos' => [UploadedFile::fake()->image('anexo.jpg')],
+        ])->assertForbidden();
+        $this->actingAs($outroUsuario)->post(route('checklists.itens.anexos.store', [$checklist, $item]), [
+            'arquivos' => [UploadedFile::fake()->image('anexo.jpg')],
+        ])->assertForbidden();
+
+        $this->actingAs($outroUsuario)
+            ->get(route('checklists.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('checklists.data', 0));
+    }
+
+    public function test_usuario_restrito_da_mesma_unidade_visualiza_mas_nao_gerencia_checklist(): void
+    {
+        Storage::fake('local');
+
+        $checklist = $this->criarChecklist(['Conferir filtro']);
+        $item = $checklist->itens()->firstOrFail();
+
+        Role::findOrCreate('usuario', 'web');
+        $mesmaUnidade = User::factory()->create([
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'acessos' => ['checklists', 'chamados'],
+        ]);
+        $mesmaUnidade->assignRole('usuario');
+
+        /** @var ChecklistAnexo $anexo */
+        $anexo = $checklist->anexos()->create([
+            'checklist_item_id' => null,
+            'user_id' => $this->tecnico->id,
+            'nome_original' => 'foto.jpg',
+            'caminho' => "checklists/{$checklist->id}/foto.jpg",
+            'mime_type' => 'image/jpeg',
+            'tamanho' => 100,
+        ]);
+        Storage::disk('local')->put($anexo->caminho, 'conteudo');
+
+        $this->actingAs($mesmaUnidade)
+            ->get(route('checklists.show', $checklist))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Checklists/Show'));
+
+        $this->actingAs($mesmaUnidade)->get(route('checklists.anexos.show', [$checklist, $anexo]))->assertOk();
+
+        $this->actingAs($mesmaUnidade)
+            ->get(route('checklists.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('checklists.data', 1));
+
+        $this->actingAs($mesmaUnidade)->get(route('checklists.edit', $checklist))->assertForbidden();
+        $this->actingAs($mesmaUnidade)->put(route('checklists.update', $checklist), [
+            'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'titulo' => 'Tentativa',
+        ])->assertForbidden();
+        $this->actingAs($mesmaUnidade)->delete(route('checklists.destroy', $checklist))->assertForbidden();
+        $this->actingAs($mesmaUnidade)->post(route('checklists.gerar-chamado', $checklist))->assertForbidden();
+        $this->actingAs($mesmaUnidade)->patch(route('checklists.itens.update', [$checklist, $item]), ['concluido' => 1])->assertForbidden();
+        $this->actingAs($mesmaUnidade)->delete(route('checklists.itens.destroy', [$checklist, $item]))->assertForbidden();
+        $this->actingAs($mesmaUnidade)->delete(route('checklists.anexos.destroy', [$checklist, $anexo]))->assertForbidden();
+        $this->actingAs($mesmaUnidade)->post(route('checklists.itens.anexos.store', [$checklist, $item]), [
+            'arquivos' => [UploadedFile::fake()->image('anexo.jpg')],
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('checklist_itens', ['id' => $item->id, 'concluido' => false]);
+        $this->assertDatabaseHas('checklist_anexos', ['id' => $anexo->id]);
+    }
+
+    public function test_chamados_disponiveis_respeitam_visao_restrita_do_dono_do_checklist(): void
+    {
+        Role::findOrCreate('usuario', 'web');
+        $dono = User::factory()->create([
+            'unidade_id' => null,
+            'setor_id' => null,
+            'acessos' => ['checklists', 'chamados'],
+        ]);
+        $dono->assignRole('usuario');
+
+        $checklist = $dono->checklists()->create([
+            'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'titulo' => 'Checklist próprio',
+            'status' => 'aberto',
+        ]);
+        $checklist->itens()->create(['descricao' => 'Item', 'ordem' => 1]);
+
+        $chamadoProprio = Chamado::create([
+            'user_id' => $dono->id,
+            'area_id' => $this->area->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'titulo' => 'Chamado do dono',
+            'descricao' => 'Visível ao dono.',
+            'prioridade' => 'media',
+            'status' => 'aberto',
+        ]);
+
+        Chamado::create([
+            'user_id' => $this->tecnico->id,
+            'area_id' => $this->area->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $this->setor->id,
+            'titulo' => 'Chamado de terceiro',
+            'descricao' => 'Não visível ao usuário restrito.',
+            'prioridade' => 'media',
+            'status' => 'aberto',
+        ]);
+
+        $this->actingAs($dono)
+            ->get(route('checklists.show', $checklist))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('chamadosDisponiveis', 1)
+                ->where('chamadosDisponiveis.0.id', $chamadoProprio->id)
+            );
+    }
+
+    public function test_checklist_cancelado_permanece_cancelado_e_nao_aceita_alteracoes(): void
+    {
+        Storage::fake('local');
+
+        $checklist = $this->criarChecklist(['Conferir filtro']);
+        $item = $checklist->itens()->firstOrFail();
+        $checklist->update(['status' => 'cancelado']);
+
+        $item->update(['status' => 'concluido', 'concluido' => true]);
+        $checklist->sincronizarStatusPelosItens();
+
+        $this->assertSame('cancelado', $checklist->fresh()->status);
+
+        $this->actingAs($this->tecnico)
+            ->patch(route('checklists.itens.update', [$checklist, $item]), ['status' => 'pendente'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.itens.store', $checklist), ['descricao' => 'Novo item'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->actingAs($this->tecnico)
+            ->delete(route('checklists.itens.destroy', [$checklist, $item]))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->actingAs($this->tecnico)
+            ->post(route('checklists.anexos.store', $checklist), [
+                'arquivos' => [UploadedFile::fake()->image('anexo.jpg')],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame('cancelado', $checklist->fresh()->status);
+        $this->assertSame('concluido', $item->fresh()->status);
+        $this->assertDatabaseCount('checklist_anexos', 0);
+    }
+
+    public function test_nao_permite_alterar_localizacao_de_checklist_com_chamados_vinculados(): void
+    {
+        $checklist = $this->criarChecklist(['Conferir filtro']);
+        $chamado = $this->criarChamado();
+        $checklist->chamados()->attach($chamado);
+
+        $outroSetor = $this->unidade->setores()->create(['nome' => 'UTI']);
+
+        $dados = [
+            'area_id' => $this->area->id,
+            'tipo_checklist_id' => $this->tipoChecklist->id,
+            'unidade_id' => $this->unidade->id,
+            'setor_id' => $outroSetor->id,
+            'titulo' => 'Inspeção de rotina',
+        ];
+
+        $this->actingAs($this->tecnico)
+            ->put(route('checklists.update', $checklist), $dados)
+            ->assertSessionHasErrors('unidade_id');
+
+        $this->assertSame($this->setor->id, $checklist->fresh()->setor_id);
+
+        $this->actingAs($this->tecnico)
+            ->put(route('checklists.update', $checklist), [...$dados, 'setor_id' => $this->setor->id, 'titulo' => 'Título atualizado'])
+            ->assertRedirect(route('checklists.show', $checklist));
+
+        $this->assertSame('Título atualizado', $checklist->fresh()->titulo);
+
+        $checklist->chamados()->detach($chamado->id);
+
+        $this->actingAs($this->tecnico)
+            ->put(route('checklists.update', $checklist), $dados)
+            ->assertRedirect(route('checklists.show', $checklist));
+
+        $this->assertSame($outroSetor->id, $checklist->fresh()->setor_id);
+    }
+
     private function criarChecklist(array $itens = ['Conferir filtro']): Checklist
     {
         $checklist = $this->tecnico->checklists()->create([

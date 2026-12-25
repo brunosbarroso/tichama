@@ -1,39 +1,67 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import { formatDateBR } from '@/utils/formatters';
 import type { PaginatedData, SetorItem, UnidadeItem } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     setores: PaginatedData<SetorItem>;
     unidades: UnidadeItem[];
     filtros: {
+        q: string;
         unidade: number | null;
     };
 }>();
 
-function filtrarPorUnidade(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+const { ask } = useConfirm();
 
-    router.get(
-        '/setores',
-        value ? { unidade: value } : {},
-        {
-            preserveState: true,
-            replace: true,
-        },
-    );
+const busca = ref(props.filtros.q ?? '');
+const unidade = ref<string | number>(props.filtros.unidade ?? '');
+
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+        unidade.value = novosFiltros.unidade ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() => Boolean(props.filtros.q || props.filtros.unidade));
+
+function aplicarFiltros(): void {
+    const params: Record<string, string | number> = {};
+
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    if (unidade.value) {
+        params.unidade = unidade.value;
+    }
+
+    router.get('/setores', params, {
+        preserveState: true,
+        replace: true,
+    });
+}
+
+function limparFiltros(): void {
+    busca.value = '';
+    unidade.value = '';
+    router.get('/setores', {}, { preserveState: true, replace: true });
 }
 
 function excluir(setor: SetorItem): void {
-    if (!window.confirm(`Excluir o setor ${setor.nome}?`)) {
-        return;
-    }
-
-    router.delete(`/setores/${setor.id}`, {
-        preserveScroll: true,
-    });
+    ask(
+        { title: 'Excluir setor', message: `Excluir o setor ${setor.nome}?`, confirmLabel: 'Excluir' },
+        () => {
+            router.delete(`/setores/${setor.id}`, {
+                preserveScroll: true,
+            });
+        },
+    );
 }
 </script>
 
@@ -56,21 +84,29 @@ function excluir(setor: SetorItem): void {
             </Link>
         </div>
 
-        <div class="mb-4 flex flex-wrap items-center gap-3">
-            <label for="filtro-unidade" class="text-sm font-medium text-slate-600">Filtrar por unidade</label>
-            <select
-                id="filtro-unidade"
-                name="unidade"
-                :value="filtros.unidade ?? ''"
-                class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
-                @change="filtrarPorUnidade"
-            >
-                <option value="">Todas as unidades</option>
-                <option v-for="unidade in unidades" :key="unidade.id" :value="unidade.id">
-                    {{ unidade.nome }}
-                </option>
-            </select>
-        </div>
+        <FiltroBuscaForm
+            id="setores"
+            v-model:busca="busca"
+            placeholder="Nome do setor"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        >
+            <div class="lg:min-w-44">
+                <label for="filtro-setores-unidade" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Unidade
+                </label>
+                <select
+                    id="filtro-setores-unidade"
+                    v-model="unidade"
+                    name="unidade"
+                    class="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+                >
+                    <option value="">Todas as unidades</option>
+                    <option v-for="item in unidades" :key="item.id" :value="item.id">{{ item.nome }}</option>
+                </select>
+            </div>
+        </FiltroBuscaForm>
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="setores.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

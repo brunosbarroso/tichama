@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Checklist\Http\Requests\TipoChecklistRequest;
 use App\Modules\Checklist\Models\TipoChecklist;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -14,14 +15,24 @@ class TipoChecklistController extends Controller
     /**
      * Lista os tipos de checklist cadastrados.
      */
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
+        $buscaFiltro = trim((string) $request->input('q', ''));
+
         $tipos = TipoChecklist::withCount('checklists')
+            ->when(
+                $buscaFiltro !== '',
+                fn ($query) => $query->where('nome', 'like', "%{$buscaFiltro}%"),
+            )
             ->orderBy('nome')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('TiposChecklists/Index', [
             'tipos' => $tipos,
+            'filtros' => [
+                'q' => $buscaFiltro,
+            ],
         ]);
     }
 

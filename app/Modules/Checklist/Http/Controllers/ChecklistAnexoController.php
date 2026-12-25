@@ -10,8 +10,10 @@ use App\Modules\Checklist\Models\ChecklistItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class ChecklistAnexoController extends Controller
 {
@@ -20,6 +22,12 @@ class ChecklistAnexoController extends Controller
      */
     public function storeChecklist(ChecklistAnexoRequest $request, Checklist $checklist): RedirectResponse
     {
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        if ($checklist->estaCancelado()) {
+            return back()->with('error', 'Não é possível anexar arquivos a um checklist cancelado.');
+        }
+
         /** @var list<UploadedFile> $arquivos */
         $arquivos = $request->file('arquivos', []);
         $quantidade = $this->salvarArquivos($arquivos, $checklist, null, $request->user()?->id);
@@ -36,6 +44,11 @@ class ChecklistAnexoController extends Controller
     public function storeItem(ChecklistAnexoRequest $request, Checklist $checklist, ChecklistItem $item): RedirectResponse
     {
         abort_unless((int) $item->checklist_id === (int) $checklist->id, 404);
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        if ($checklist->estaCancelado()) {
+            return back()->with('error', 'Não é possível anexar arquivos a um checklist cancelado.');
+        }
 
         /** @var list<UploadedFile> $arquivos */
         $arquivos = $request->file('arquivos', []);
@@ -53,6 +66,7 @@ class ChecklistAnexoController extends Controller
     public function show(Request $request, Checklist $checklist, ChecklistAnexo $anexo): StreamedResponse
     {
         abort_unless((int) $anexo->checklist_id === (int) $checklist->id, 404);
+        abort_unless($request->user()->podeVisualizarChecklist($checklist), 403);
         abort_unless(Storage::disk('local')->exists($anexo->caminho), 404);
 
         $headers = ['X-Content-Type-Options' => 'nosniff'];
@@ -68,9 +82,14 @@ class ChecklistAnexoController extends Controller
     /**
      * Remove um anexo do checklist ou de um item.
      */
-    public function destroy(Checklist $checklist, ChecklistAnexo $anexo): RedirectResponse
+    public function destroy(Request $request, Checklist $checklist, ChecklistAnexo $anexo): RedirectResponse
     {
         abort_unless((int) $anexo->checklist_id === (int) $checklist->id, 404);
+        abort_unless($request->user()->podeGerenciarChecklist($checklist), 403);
+
+        if ($checklist->estaCancelado()) {
+            return back()->with('error', 'Arquivos de um checklist cancelado não podem ser removidos.');
+        }
 
         $anexo->delete();
 
@@ -92,27 +111,42 @@ class ChecklistAnexoController extends Controller
             ? "checklists/{$checklist->id}/itens/{$item->id}"
             : "checklists/{$checklist->id}";
 
-        $quantidade = 0;
+        /** @var list<string> $salvos */
+        $salvos = [];
 
-        foreach ($arquivos as $arquivo) {
-            $caminho = $arquivo->store($diretorio, 'local');
+        try {
+            return DB::transaction(function () use ($arquivos, $checklist, $item, $userId, $diretorio, &$salvos): int {
+                $quantidade = 0;
 
-            if (! is_string($caminho)) {
-                continue;
+                foreach ($arquivos as $arquivo) {
+                    $caminho = $arquivo->store($diretorio, 'local');
+
+                    if (! is_string($caminho)) {
+                        continue;
+                    }
+
+                    $salvos[] = $caminho;
+
+                    $checklist->anexos()->create([
+                        'checklist_item_id' => $item?->id,
+                        'user_id' => $userId,
+                        'nome_original' => $arquivo->getClientOriginalName(),
+                        'caminho' => $caminho,
+                        'mime_type' => $arquivo->getMimeType() ?: $arquivo->getClientMimeType(),
+                        'tamanho' => (int) ($arquivo->getSize() ?: 0),
+                    ]);
+
+                    $quantidade++;
+                }
+
+                return $quantidade;
+            });
+        } catch (Throwable $e) {
+            if ($salvos !== []) {
+                Storage::disk('local')->delete($salvos);
             }
 
-            $checklist->anexos()->create([
-                'checklist_item_id' => $item?->id,
-                'user_id' => $userId,
-                'nome_original' => $arquivo->getClientOriginalName(),
-                'caminho' => $caminho,
-                'mime_type' => $arquivo->getMimeType() ?: $arquivo->getClientMimeType(),
-                'tamanho' => (int) ($arquivo->getSize() ?: 0),
-            ]);
-
-            $quantidade++;
+            throw $e;
         }
-
-        return $quantidade;
     }
 }

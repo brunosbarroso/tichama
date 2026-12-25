@@ -20,6 +20,7 @@ class DefinicaoProblemaController extends Controller
     public function index(Request $request): InertiaResponse
     {
         $areaFiltro = $request->integer('area') ?: null;
+        $buscaFiltro = trim((string) $request->input('q', ''));
         $areas = Area::orderBy('nome')->get(['id', 'nome']);
 
         $definicoes = DefinicaoProblema::with('area:id,nome')
@@ -27,6 +28,10 @@ class DefinicaoProblemaController extends Controller
             ->when(
                 $areaFiltro,
                 fn ($query, $areaId) => $query->where('area_id', $areaId),
+            )
+            ->when(
+                $buscaFiltro !== '',
+                fn ($query) => $query->where('nome', 'like', "%{$buscaFiltro}%"),
             )
             ->orderBy('nome')
             ->paginate(15)
@@ -36,6 +41,7 @@ class DefinicaoProblemaController extends Controller
             'definicoes' => $definicoes,
             'areas' => $areas,
             'filtros' => [
+                'q' => $buscaFiltro,
                 'area' => $areaFiltro,
             ],
         ]);

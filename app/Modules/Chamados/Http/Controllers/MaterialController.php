@@ -7,6 +7,7 @@ use App\Models\Area;
 use App\Modules\Chamados\Http\Requests\MaterialRequest;
 use App\Modules\Chamados\Models\Material;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -15,15 +16,31 @@ class MaterialController extends Controller
     /**
      * Lista os materiais cadastrados.
      */
-    public function index(): InertiaResponse
+    public function index(Request $request): InertiaResponse
     {
+        $buscaFiltro = trim((string) $request->input('q', ''));
+
         $materiais = Material::with('tiposAtivos.area:id,nome')
             ->withCount('atendimentos')
+            ->when(
+                $buscaFiltro !== '',
+                function ($query) use ($buscaFiltro) {
+                    $query->where(function ($query) use ($buscaFiltro) {
+                        $query->where('nome', 'like', "%{$buscaFiltro}%")
+                            ->orWhere('descricao', 'like', "%{$buscaFiltro}%")
+                            ->orWhere('unidade_medida', 'like', "%{$buscaFiltro}%");
+                    });
+                },
+            )
             ->orderBy('nome')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('Materiais/Index', [
             'materiais' => $materiais,
+            'filtros' => [
+                'q' => $buscaFiltro,
+            ],
         ]);
     }
 

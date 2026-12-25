@@ -8,6 +8,7 @@ use App\Models\Unidade;
 use App\Models\User;
 use App\Modules\Chamados\Models\Chamado;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -164,10 +165,43 @@ class Checklist extends Model
     }
 
     /**
+     * Restringe a consulta aos checklists que o usuário pode visualizar.
+     */
+    public function scopeVisiveisPara(Builder $query, User $user): Builder
+    {
+        if (! $user->temVisaoRestrita()) {
+            return $query;
+        }
+
+        $unidades = $user->unidadesVisiveisIds();
+
+        return $query->where(function (Builder $query) use ($user, $unidades) {
+            $query->where('user_id', $user->id);
+
+            if ($unidades !== []) {
+                $query->orWhereIn('unidade_id', $unidades);
+            }
+        });
+    }
+
+    /**
+     * Indica se o checklist está cancelado e não pode mais ser alterado.
+     */
+    public function estaCancelado(): bool
+    {
+        return $this->status === 'cancelado';
+    }
+
+    /**
      * Atualiza o status do checklist conforme o estado atual dos seus itens.
      */
     public function sincronizarStatusPelosItens(): void
     {
+        // Checklists cancelados permanecem cancelados até uma reabertura explícita.
+        if ($this->estaCancelado()) {
+            return;
+        }
+
         $total = $this->itens()->count();
         $concluidos = $this->itens()->where('concluido', true)->count();
         $marcados = $this->itens()
@@ -181,8 +215,6 @@ class Checklist extends Model
             $novoStatus = 'concluido';
         } elseif ($marcados > 0) {
             $novoStatus = 'em_andamento';
-        } elseif ($this->status === 'cancelado') {
-            return;
         } else {
             $novoStatus = 'aberto';
         }

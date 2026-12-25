@@ -1,25 +1,56 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import FiltroBuscaForm from '@/Components/FiltroBuscaForm.vue';
+import { useConfirm } from '@/composables/useConfirm';
 import { usePermissions } from '@/composables/usePermissions';
 import { formatDateBR } from '@/utils/formatters';
 import type { PaginatedData, UnidadeItem } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     unidades: PaginatedData<UnidadeItem>;
+    filtros: {
+        q: string;
+    };
 }>();
 
 const { pode } = usePermissions();
+const { ask } = useConfirm();
+const busca = ref(props.filtros.q ?? '');
+
+watch(
+    () => props.filtros,
+    (novosFiltros) => {
+        busca.value = novosFiltros.q ?? '';
+    },
+);
+
+const temFiltrosAtivos = computed(() => Boolean(props.filtros.q));
+
+function aplicarFiltros(): void {
+    const params: Record<string, string> = {};
+    if (busca.value.trim()) {
+        params.q = busca.value.trim();
+    }
+    router.get('/unidades', params, { preserveState: true, replace: true });
+}
+
+function limparFiltros(): void {
+    busca.value = '';
+    router.get('/unidades', {}, { preserveState: true, replace: true });
+}
 
 function excluir(unidade: UnidadeItem): void {
-    if (!window.confirm(`Excluir a unidade ${unidade.nome}?`)) {
-        return;
-    }
-
-    router.delete(`/unidades/${unidade.id}`, {
-        preserveScroll: true,
-    });
+    ask(
+        { title: 'Excluir unidade', message: `Excluir a unidade ${unidade.nome}?`, confirmLabel: 'Excluir' },
+        () => {
+            router.delete(`/unidades/${unidade.id}`, {
+                preserveScroll: true,
+            });
+        },
+    );
 }
 </script>
 
@@ -41,6 +72,15 @@ function excluir(unidade: UnidadeItem): void {
                 Nova unidade
             </Link>
         </div>
+
+        <FiltroBuscaForm
+            id="unidades"
+            v-model:busca="busca"
+            placeholder="Nome da unidade"
+            :tem-filtros="temFiltrosAtivos"
+            @submit="aplicarFiltros"
+            @limpar="limparFiltros"
+        />
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div v-if="unidades.data.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">

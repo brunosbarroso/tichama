@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
+<<<<<<< HEAD
      * Áreas atribuídas a cada supervisor.
+=======
+     * Áreas de chamados sob supervisão de cada usuário.
+>>>>>>> 615a019 (Melhorias)
      */
     public function up(): void
     {

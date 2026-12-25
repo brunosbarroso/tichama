@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
                 clientPort: vitePort,
             },
             watch: {
-                usePolling: true,
+                usePolling: env.VITE_USE_POLLING === 'true',
                 interval: 300,
                 ignored: [
                     '**/storage/framework/views/**',
