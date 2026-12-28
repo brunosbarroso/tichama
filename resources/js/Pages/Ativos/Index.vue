@@ -5,6 +5,10 @@ import Pagination from '@/Components/Pagination.vue';
 import { formatDateBR, propriedadeLabel } from '@/utils/formatters';
 import type { AreaItem, AtivoItem, PaginatedData } from '@/types';
 
+import { usePermissions } from '@/composables/usePermissions';
+
+const { podeQualquer } = usePermissions();
+
 defineProps<{
     ativos: PaginatedData<AtivoItem>;
     areas: AreaItem[];
@@ -108,7 +112,9 @@ function excluir(ativo: AtivoItem): void {
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="ativo in ativos.data" :key="ativo.id" class="transition hover:bg-slate-50/60">
-                                <td class="max-w-xs px-5 py-4 font-semibold text-slate-900">{{ ativo.descricao }}</td>
+                                <td class="max-w-xs px-5 py-4 font-semibold text-slate-900">{{ ativo.descricao }}
+                                    <Link v-if="podeQualquer(['chamados', 'supervisao', 'atendimentos'])" href="/chamados" :data="{ ativo_id: ativo.id }" class="mt-1 block text-xs text-brand hover:underline">Histórico de chamados</Link>
+                                </td>
                                 <td class="whitespace-nowrap px-5 py-4">
                                     <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                                         {{ ativo.tipo_ativo?.nome ?? '—' }}

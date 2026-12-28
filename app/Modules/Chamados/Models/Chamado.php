@@ -127,6 +127,27 @@ class Chamado extends Model
         return $this->belongsToMany(Checklist::class)->withTimestamps();
     }
 
+    public static function prazos(): array
+    {
+        return array_filter(config('chamados.sla'), fn (int $horas) => $horas > 0);
+    }
+
+    public function scopeAtrasados(Builder $query): Builder
+    {
+        $prazos = self::prazos();
+        if (! $prazos) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereIn('status', ['aberto', 'em_andamento'])
+            ->where(function (Builder $grupo) use ($prazos) {
+                foreach ($prazos as $prioridade => $horas) {
+                    $grupo->orWhere(fn (Builder $q) => $q->where('prioridade', $prioridade)
+                        ->where('created_at', '<', now()->subHours($horas)));
+                }
+            });
+    }
+
     /**
      * Filtra os chamados que o usuário pode visualizar.
      */

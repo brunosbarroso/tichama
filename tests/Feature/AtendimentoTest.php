@@ -6,6 +6,7 @@ use App\Models\Area;
 use App\Models\Setor;
 use App\Models\Unidade;
 use App\Models\User;
+use App\Modules\Chamados\Actions\IniciarAtendimento;
 use App\Modules\Chamados\Models\Atendimento;
 use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\Chamado;
@@ -13,6 +14,7 @@ use App\Modules\Chamados\Models\DefinicaoProblema;
 use App\Modules\Chamados\Models\Material;
 use App\Modules\Chamados\Models\TipoAtivo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -114,6 +116,31 @@ class AtendimentoTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseCount('atendimentos', 0);
+    }
+
+    public function test_start_checks_current_database_state_even_with_stale_model(): void
+    {
+        $stale = clone $this->chamado;
+        $this->actingAs($this->tecnico)->post(route('chamados.atendimento.iniciar', $this->chamado))->assertSessionHas('success');
+        $this->outroTecnico->update(['area_id' => $this->tecnico->area_id]);
+        try {
+            app(IniciarAtendimento::class)->executar($stale, $this->outroTecnico, $this->outroTecnico);
+            $this->fail('A segunda atribuição deveria ser rejeitada.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('tecnico_id', $exception->errors());
+        }
+        $this->assertEquals($this->tecnico->id, $stale->refresh()->tecnico_id);
+        $this->assertSame(1, $stale->historicos()->where('tipo', 'inicio')->count());
+    }
+
+    public function test_second_start_cannot_overwrite_the_assigned_technician(): void
+    {
+        $url = route('chamados.atendimento.iniciar', $this->chamado);
+        $this->actingAs($this->tecnico)->post($url)->assertSessionHas('success');
+        $this->outroTecnico->update(['area_id' => $this->tecnico->area_id]);
+        $this->actingAs($this->outroTecnico)->post($url)->assertForbidden();
+        $this->assertEquals($this->tecnico->id, $this->chamado->refresh()->tecnico_id);
+        $this->assertSame(1, $this->chamado->historicos()->where('tipo', 'inicio')->count());
     }
 
     public function test_tecnico_can_put_chamado_em_atendimento_without_form_and_is_designated(): void

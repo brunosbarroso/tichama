@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FieldError from '@/Components/FieldError.vue';
 import { usePermissions } from '@/composables/usePermissions';
@@ -60,73 +60,92 @@ const camposFaltantesRestrito = computed(() => {
     return faltantes;
 });
 
-watch(
-    () => form.unidade_id,
-    async (unidadeId) => {
-        if (props.ehUsuarioRestrito) {
-            return;
-        }
+const erroSetor = ref(false);
+const erroArea = ref(false);
+const repetirSetor = ref(0);
+const repetirArea = ref(0);
 
-        form.setor_id = '';
-        setoresDisponiveis.value = [];
+async function carregar<T>(url: string, signal: AbortSignal): Promise<T[]> {
+    const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Falha de consulta');
+    return response.json();
+}
 
-        if (!unidadeId) {
-            return;
-        }
+watch([() => form.unidade_id, repetirSetor], async ([id], _, limpar) => {
+    if (props.ehUsuarioRestrito) return;
+    form.setor_id = '';
+    setoresDisponiveis.value = [];
+    erroSetor.value = false;
+    carregandoSetores.value = !!id;
+    if (!id) return;
+    const controller = new AbortController();
+    limpar(() => controller.abort());
+    const { signal } = controller;
+    try {
+        const dados = await carregar<SimpleOption>('/unidades/' + id + '/setores', signal);
+        if (!signal.aborted) setoresDisponiveis.value = dados;
+    } catch {
+        if (!signal.aborted) erroSetor.value = true;
+    } finally {
+        if (!signal.aborted) carregandoSetores.value = false;
+    }
+});
 
-        carregandoSetores.value = true;
-        try {
-            const response = await fetch(`/unidades/${unidadeId}/setores`, {
-                headers: { Accept: 'application/json' },
-            });
-            if (response.ok) {
-                setoresDisponiveis.value = await response.json();
-            }
-        } catch {
-            setoresDisponiveis.value = [];
-        } finally {
-            carregandoSetores.value = false;
-        }
-    },
-);
+watch([() => form.area_id, repetirArea], async ([id], _, limpar) => {
+    form.ativo_id = '';
+    form.definicao_problema_id = '';
+    ativosDisponiveis.value = [];
+    definicoesDisponiveis.value = [];
+    erroArea.value = false;
+    carregandoAreaDados.value = !!id;
+    if (!id) return;
+    const controller = new AbortController();
+    limpar(() => controller.abort());
+    const { signal } = controller;
+    try {
+        const [ativos, definicoes] = await Promise.all([
+            carregar<AtivoOption>('/areas/' + id + '/ativos', signal),
+            carregar<SimpleOption>('/areas/' + id + '/definicoes', signal),
+        ]);
+        if (signal.aborted) return;
+        ativosDisponiveis.value = ativos;
+        definicoesDisponiveis.value = definicoes;
+    } catch {
+        if (!signal.aborted) erroArea.value = true;
+    } finally {
+        if (!signal.aborted) carregandoAreaDados.value = false;
+    }
+});
 
-watch(
-    () => form.area_id,
-    async (areaId) => {
-        form.ativo_id = '';
-        form.definicao_problema_id = '';
-        ativosDisponiveis.value = [];
-        definicoesDisponiveis.value = [];
+function haAlteracoes(): boolean {
+    return form.isDirty && !form.processing && !form.wasSuccessful;
+}
 
-        if (!areaId) {
-            return;
-        }
+function avisarSaida(event: BeforeUnloadEvent): void {
+    if (haAlteracoes()) {
+        event.preventDefault();
+        event.returnValue = true;
+    }
+}
 
-        carregandoAreaDados.value = true;
-        try {
-            const [resAtivos, resDefinicoes] = await Promise.all([
-                fetch(`/areas/${areaId}/ativos`, { headers: { Accept: 'application/json' } }),
-                fetch(`/areas/${areaId}/definicoes`, { headers: { Accept: 'application/json' } }),
-            ]);
-
-            if (resAtivos.ok) {
-                ativosDisponiveis.value = await resAtivos.json();
-            }
-
-            if (resDefinicoes.ok) {
-                definicoesDisponiveis.value = await resDefinicoes.json();
-            }
-        } catch {
-            ativosDisponiveis.value = [];
-            definicoesDisponiveis.value = [];
-        } finally {
-            carregandoAreaDados.value = false;
-        }
-    },
-);
+const removerAviso = router.on('before', (event) => {
+    if (event.detail.visit.method === 'get' && haAlteracoes()) {
+        return window.confirm('Descartar as alterações e sair do formulário?');
+    }
+});
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', avisarSaida);
+onUnmounted(() => {
+    removerAviso();
+    window.removeEventListener('beforeunload', avisarSaida);
+});
 
 function submit(): void {
-    form.post('/chamados');
+    form.post('/chamados', {
+        onError: async () => {
+            await nextTick();
+            document.querySelector<HTMLElement>('form [aria-invalid="true"]:not(:disabled)')?.focus();
+        },
+    });
 }
 </script>
 
@@ -173,6 +192,8 @@ function submit(): void {
                         <select
                             id="area_id"
                             v-model="form.area_id"
+                            :aria-invalid="!!form.errors.area_id"
+                            :aria-describedby="form.errors.area_id ? 'erro-area_id' : undefined"
                             name="area_id"
                             required
                             autofocus
@@ -182,7 +203,11 @@ function submit(): void {
                             <option value="">Selecione a área</option>
                             <option v-for="area in areas" :key="area.id" :value="area.id">{{ area.nome }}</option>
                         </select>
-                        <FieldError :message="form.errors.area_id" />
+                        <p v-if="erroArea" role="alert" class="mt-2 text-sm text-red-700">
+                            Falha ao carregar os equipamentos e problemas.
+                            <button type="button" class="font-semibold underline" @click="repetirArea++">Tentar novamente</button>
+                        </p>
+                        <FieldError id="erro-area_id" :message="form.errors.area_id" />
                     </div>
 
                     <div>
@@ -192,6 +217,8 @@ function submit(): void {
                         <select
                             id="unidade_id"
                             v-model="form.unidade_id"
+                            :aria-invalid="!!form.errors.unidade_id"
+                            :aria-describedby="form.errors.unidade_id ? 'erro-unidade_id' : undefined"
                             name="unidade_id"
                             required
                             :disabled="ehUsuarioRestrito"
@@ -201,7 +228,11 @@ function submit(): void {
                             <option value="">Selecione a unidade</option>
                             <option v-for="unidade in unidades" :key="unidade.id" :value="unidade.id">{{ unidade.nome }}</option>
                         </select>
-                        <FieldError :message="form.errors.unidade_id" />
+                        <p v-if="erroSetor" role="alert" class="mt-2 text-sm text-red-700">
+                            Falha ao carregar os setores.
+                            <button type="button" class="font-semibold underline" @click="repetirSetor++">Tentar novamente</button>
+                        </p>
+                        <FieldError id="erro-unidade_id" :message="form.errors.unidade_id" />
                         <p v-if="ehUsuarioRestrito" class="mt-1.5 text-xs text-slate-400">Definida pelo seu cadastro de usuário.</p>
                     </div>
 
@@ -212,6 +243,8 @@ function submit(): void {
                         <select
                             id="setor_id"
                             v-model="form.setor_id"
+                            :aria-invalid="!!form.errors.setor_id"
+                            :aria-describedby="form.errors.setor_id ? 'erro-setor_id' : undefined"
                             name="setor_id"
                             required
                             :disabled="ehUsuarioRestrito || !form.unidade_id || carregandoSetores || setoresDisponiveis.length === 0"
@@ -221,12 +254,12 @@ function submit(): void {
                             <option value="">
                                 <template v-if="!form.unidade_id">Selecione a unidade primeiro</template>
                                 <template v-else-if="carregandoSetores">Carregando setores...</template>
-                                <template v-else-if="setoresDisponiveis.length === 0">Nenhum setor cadastrado</template>
+                                <template v-else-if="setoresDisponiveis.length === 0">{{ erroSetor ? 'Setores indisponíveis' : 'Nenhum setor cadastrado' }}</template>
                                 <template v-else>Selecione o setor</template>
                             </option>
                             <option v-for="setor in setoresDisponiveis" :key="setor.id" :value="setor.id">{{ setor.nome }}</option>
                         </select>
-                        <FieldError :message="form.errors.setor_id" />
+                        <FieldError id="erro-setor_id" :message="form.errors.setor_id" />
                         <p v-if="ehUsuarioRestrito" class="mt-1.5 text-xs text-slate-400">Definido pelo seu cadastro de usuário.</p>
                         <p v-else class="mt-1.5 text-xs text-slate-400">Os setores são carregados conforme a unidade escolhida.</p>
                     </div>
@@ -238,6 +271,8 @@ function submit(): void {
                         <select
                             id="definicao_problema_id"
                             v-model="form.definicao_problema_id"
+                            :aria-invalid="!!form.errors.definicao_problema_id"
+                            :aria-describedby="form.errors.definicao_problema_id ? 'erro-definicao_problema_id' : undefined"
                             name="definicao_problema_id"
                             required
                             :disabled="!form.area_id || carregandoAreaDados || definicoesDisponiveis.length === 0"
@@ -247,14 +282,14 @@ function submit(): void {
                             <option value="">
                                 <template v-if="!form.area_id">Selecione a área primeiro</template>
                                 <template v-else-if="carregandoAreaDados">Carregando definições...</template>
-                                <template v-else-if="definicoesDisponiveis.length === 0">Nenhuma definição cadastrada para esta área</template>
+                                <template v-else-if="definicoesDisponiveis.length === 0">{{ erroArea ? 'Consulta indisponível' : 'Nenhuma definição cadastrada para esta área' }}</template>
                                 <template v-else>Selecione o tipo</template>
                             </option>
                             <option v-for="definicao in definicoesDisponiveis" :key="definicao.id" :value="definicao.id">
                                 {{ definicao.nome }}
                             </option>
                         </select>
-                        <FieldError :message="form.errors.definicao_problema_id" />
+                        <FieldError id="erro-definicao_problema_id" :message="form.errors.definicao_problema_id" />
                         <p class="mt-1.5 text-xs text-slate-400">
                             Os tipos são carregados a partir das definições de problema da área escolhida.
                             <Link v-if="pode('definicoes')" href="/definicoes/create" class="font-medium text-brand hover:underline">
@@ -271,6 +306,8 @@ function submit(): void {
                         <select
                             id="ativo_id"
                             v-model="form.ativo_id"
+                            :aria-invalid="!!form.errors.ativo_id"
+                            :aria-describedby="form.errors.ativo_id ? 'erro-ativo_id' : undefined"
                             name="ativo_id"
                             :disabled="!form.area_id || carregandoAreaDados"
                             class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10 disabled:cursor-not-allowed disabled:opacity-60"
@@ -279,14 +316,14 @@ function submit(): void {
                             <option value="">
                                 <template v-if="!form.area_id">Selecione a área primeiro</template>
                                 <template v-else-if="carregandoAreaDados">Carregando ativos...</template>
-                                <template v-else-if="ativosDisponiveis.length === 0">Nenhum ativo cadastrado</template>
+                                <template v-else-if="ativosDisponiveis.length === 0">{{ erroArea ? 'Consulta indisponível' : 'Nenhum ativo cadastrado' }}</template>
                                 <template v-else>Nenhum ativo específico</template>
                             </option>
                             <option v-for="ativo in ativosDisponiveis" :key="ativo.id" :value="ativo.id">
                                 {{ ativo.descricao }} — {{ ativo.tipo }}
                             </option>
                         </select>
-                        <FieldError :message="form.errors.ativo_id" />
+                        <FieldError id="erro-ativo_id" :message="form.errors.ativo_id" />
                         <p class="mt-1.5 text-xs text-slate-400">Os ativos são carregados de acordo com a área escolhida.</p>
                     </div>
                 </div>
@@ -305,6 +342,8 @@ function submit(): void {
                         <input
                             id="titulo"
                             v-model="form.titulo"
+                            :aria-invalid="!!form.errors.titulo"
+                            :aria-describedby="form.errors.titulo ? 'erro-titulo' : undefined"
                             name="titulo"
                             type="text"
                             required
@@ -313,7 +352,7 @@ function submit(): void {
                             class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                             :class="form.errors.titulo ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                         >
-                        <FieldError :message="form.errors.titulo" />
+                        <FieldError id="erro-titulo" :message="form.errors.titulo" />
                     </div>
 
                     <div>
@@ -323,6 +362,8 @@ function submit(): void {
                         <textarea
                             id="descricao"
                             v-model="form.descricao"
+                            :aria-invalid="!!form.errors.descricao"
+                            :aria-describedby="form.errors.descricao ? 'erro-descricao' : undefined"
                             name="descricao"
                             rows="5"
                             required
@@ -331,7 +372,7 @@ function submit(): void {
                             class="block w-full resize-y rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
                             :class="form.errors.descricao ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50/70'"
                         ></textarea>
-                        <FieldError :message="form.errors.descricao" />
+                        <FieldError id="erro-descricao" :message="form.errors.descricao" />
                     </div>
 
                     <div class="sm:max-w-xs">
@@ -341,6 +382,8 @@ function submit(): void {
                         <select
                             id="prioridade"
                             v-model="form.prioridade"
+                            :aria-invalid="!!form.errors.prioridade"
+                            :aria-describedby="form.errors.prioridade ? 'erro-prioridade' : undefined"
                             name="prioridade"
                             required
                             class="block w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
@@ -350,7 +393,8 @@ function submit(): void {
                                 {{ rotulo }}
                             </option>
                         </select>
-                        <FieldError :message="form.errors.prioridade" />
+                        <p class="mt-2 text-xs text-slate-600">Alta para trabalho interrompido, média para impacto parcial e baixa para pedidos sem urgência.</p>
+                        <FieldError id="erro-prioridade" :message="form.errors.prioridade" />
                     </div>
                 </div>
             </section>
@@ -364,7 +408,7 @@ function submit(): void {
                 </Link>
                 <button
                     type="submit"
-                    :disabled="form.processing"
+                    :disabled="form.processing || carregandoSetores || carregandoAreaDados"
                     class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition hover:bg-brand-dark focus:outline-none focus:ring-4 focus:ring-brand/30 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">

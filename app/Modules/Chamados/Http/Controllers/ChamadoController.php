@@ -12,12 +12,111 @@ use App\Modules\Chamados\Models\Ativo;
 use App\Modules\Chamados\Models\Chamado;
 use App\Modules\Chamados\Models\DefinicaoProblema;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChamadoController extends Controller
 {
+    public function dashboard(): InertiaResponse
+    {
+        $user = request()->user();
+        if (! $user->podeAcessarModulo('chamados') || ! array_intersect(['chamados', 'atendimentos', 'supervisao'], array_keys($user->acessosPermitidos()))) {
+            return Inertia::render('Dashboard', ['painel' => null]);
+        }
+
+        $fila = match (true) {
+            $user->isTecnico() => 'atribuidos',
+            $user->temVisaoRestritaDeChamados() && ! $user->isSupervisor() => 'meus',
+            default => '',
+        };
+        $query = Chamado::visiveisPara($user);
+        if ($fila !== '') {
+            $query->where($fila === 'meus' ? 'user_id' : 'tecnico_id', $user->id);
+        }
+
+        return Inertia::render('Dashboard', ['painel' => [
+            'fila' => $fila,
+            'atrasados' => Chamado::prazos() ? (clone $query)->atrasados()->count() : null,
+            'totais' => (clone $query)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'recentes' => $query->latest()->orderByDesc('id')->limit(5)->get(['id', 'titulo', 'status', 'prioridade']),
+        ]]);
+    }
+
+    private function consultaFiltrada(User $user): array
+    {
+        $filtros = request()->validate([
+            'ativo_id' => 'nullable|integer|min:1',
+            'vista' => 'nullable|in:quadro',
+            'prazo' => 'nullable|in:atrasados',
+            'busca' => 'nullable|string|max:120',
+            'status' => ['nullable', Rule::in(array_keys(Chamado::STATUSES))],
+            'prioridade' => ['nullable', Rule::in(array_keys(Chamado::PRIORIDADES))],
+            'fila' => 'nullable|in:meus,atribuidos',
+            'ordem' => 'nullable|in:antigos,prioridade',
+            'inicio' => 'nullable|date_format:Y-m-d',
+            'fim' => 'nullable|date_format:Y-m-d',
+            'area' => 'nullable|string|max:100',
+            'unidade' => 'nullable|string|max:100',
+            'setor' => 'nullable|string|max:100',
+            'tecnico' => 'nullable|string|max:100',
+        ]);
+        $query = Chamado::visiveisPara($user);
+        if (($filtros['prazo'] ?? null) === 'atrasados') {
+            $query->atrasados();
+        }
+        if (($term = trim($filtros['busca'] ?? '')) !== '') {
+            $query->where(function ($q) use ($term) {
+                $q->whereLike('titulo', "%{$term}%")
+                    ->orWhereHas('user', fn ($u) => $u->whereLike('name', "%{$term}%"));
+                if (ctype_digit(ltrim($term, '#'))) {
+                    $q->orWhere('id', (int) ltrim($term, '#'));
+                }
+            });
+        }
+        foreach (['area', 'unidade', 'setor', 'tecnico'] as $relacao) {
+            if ($valor = $filtros[$relacao] ?? null) {
+                $query->whereHas($relacao, fn ($q) => $q->whereLike($relacao === 'tecnico' ? 'name' : 'nome', "%{$valor}%"));
+            }
+        }
+        foreach (['status', 'prioridade', 'ativo_id'] as $campo) {
+            if ($valor = $filtros[$campo] ?? null) {
+                $query->where($campo, $valor);
+            }
+        }
+        if ($fila = $filtros['fila'] ?? null) {
+            $query->where($fila === 'meus' ? 'user_id' : 'tecnico_id', $user->id);
+        }
+        if ($inicio = $filtros['inicio'] ?? null) {
+            $query->where('created_at', '>=', $inicio.' 00:00:00');
+        }
+        if ($fim = $filtros['fim'] ?? null) {
+            $query->where('created_at', '<', Carbon::parse($fim)->addDay());
+        }
+
+        return [$query, $filtros];
+    }
+
+    public function relatorio(): StreamedResponse
+    {
+        [$query] = $this->consultaFiltrada(request()->user());
+        $linhas = $query->selectRaw('status, prioridade, count(*) as total')
+            ->groupBy('status', 'prioridade')->orderBy('status')->orderBy('prioridade')->get();
+
+        return response()->streamDownload(function () use ($linhas) {
+            $arquivo = fopen('php://output', 'w');
+            fwrite($arquivo, "\xEF\xBB\xBF");
+            fputcsv($arquivo, ['Status', 'Prioridade', 'Quantidade'], ';', '"', '');
+            foreach ($linhas as $linha) {
+                fputcsv($arquivo, [$linha->statusLabel(), $linha->prioridadeLabel(), $linha->total], ';', '"', '');
+            }
+            fclose($arquivo);
+        }, 'resumo-chamados.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     /**
      * Lista os chamados cadastrados.
      */
@@ -26,12 +125,20 @@ class ChamadoController extends Controller
         $user = request()->user();
         abort_unless($user !== null, 403);
 
-        $chamados = Chamado::visiveisPara($user)
-            ->with(['area', 'unidade', 'setor', 'user', 'ativo', 'tecnico:id,name,username', 'atendimento.tecnico'])
-            ->latest()
-            ->paginate(10);
+        [$query, $filtros] = $this->consultaFiltrada($user);
+        $ordem = $filtros['ordem'] ?? null;
+        if ($ordem === 'prioridade') {
+            $query->orderByRaw("case prioridade when 'alta' then 0 when 'media' then 1 else 2 end");
+        }
+        $chamados = $query
+            ->with(['area:id,nome', 'unidade:id,nome', 'setor:id,nome', 'user:id,name', 'ativo:id,descricao', 'tecnico:id,name', 'atendimento:id,chamado_id,tecnico_id', 'atendimento.tecnico:id,name'])
+            ->orderBy('created_at', $ordem === 'antigos' ? 'asc' : 'desc')
+            ->orderByDesc('id')
+            ->paginate(10)->appends($filtros);
 
         return Inertia::render('Chamados/Index', [
+            'slaAtivo' => Chamado::prazos() !== [],
+            'filtros' => $filtros ?: (object) [],
             'chamados' => $chamados,
         ]);
     }
@@ -48,14 +155,9 @@ class ChamadoController extends Controller
             ? Area::whereIn('id', $user->areasSupervisionadasIds())->orderBy('nome')->get(['id', 'nome'])
             : Area::orderBy('nome')->get(['id', 'nome']);
 
-        $unidades = $ehUsuarioRestrito
-            ? Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
-                ->whereKey($user->unidade_id)
-                ->orderBy('nome')
-                ->get(['id', 'nome'])
-            : Unidade::with(['setores' => fn ($query) => $query->orderBy('nome')])
-                ->orderBy('nome')
-                ->get(['id', 'nome']);
+        $unidades = Unidade::query()
+            ->when($ehUsuarioRestrito, fn ($query) => $query->whereKey($user->unidade_id))
+            ->orderBy('nome')->get(['id', 'nome']);
 
         // Usuários com perfil "usuario" têm unidade e setor definidos pelo cadastro.
         // Técnicos, admins e super admins apenas recebem os valores como padrão e podem alterar.

@@ -1,41 +1,51 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import ChamadoBadge from '@/Components/ChamadoBadge.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { usePermissions } from '@/composables/usePermissions';
+
+import { statusChamadoLabel } from '@/utils/formatters';
+
+defineProps<{ painel?: {
+    fila: string;
+    atrasados: number | null;
+    totais: Record<string, number>;
+    recentes: { id: number; titulo: string; status: string; prioridade: string }[];
+} | null }>();
 
 const { user, pode, podeQualquer } = usePermissions();
 </script>
 
 <template>
     <AppLayout title="Painel">
-        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand to-brand-dark p-8 text-white shadow-xl shadow-brand/20 sm:p-10">
-            <div aria-hidden="true" class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl"></div>
-            <div aria-hidden="true" class="absolute -bottom-24 right-24 h-56 w-56 rounded-full bg-sky-300/20 blur-2xl"></div>
-
-            <div class="relative">
-                <p class="text-sm font-medium text-blue-100">Bem-vindo(a) de volta,</p>
-                <h1 class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{{ user?.name }}</h1>
-                <p class="mt-2 text-sm text-blue-100">
-                    @{{ user?.username }}<template v-if="user?.email"> · {{ user.email }}</template>
-                </p>
-
-                <div class="mt-6 flex flex-wrap gap-2">
-                    <template v-if="user?.roles.length">
-                        <span
-                            v-for="role in user.roles"
-                            :key="role"
-                            class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/20"
-                        >
-                            {{ role }}
-                        </span>
-                    </template>
-                    <span
-                        v-else
-                        class="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/20"
-                    >
-                        sem papel atribuído
-                    </span>
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Olá, {{ user?.name }}</h1>
+                <p v-if="painel" class="mt-1 text-sm text-slate-600">{{ painel.fila === 'meus' ? 'Chamados abertos por você' : painel.fila === 'atribuidos' ? 'Chamados atribuídos a você' : 'Visão geral dos chamados disponíveis' }}</p>
+            </div>
+            <Link v-if="painel && pode('chamados')" href="/chamados/novo" class="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white">+ Novo chamado</Link>
+        </div>
+        <section v-if="painel" aria-label="Resumo de chamados">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Link v-for="s in ['aberto','em_andamento','concluido','cancelado']" :key="s" href="/chamados" :data="{ status: s, fila: painel.fila || undefined }" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand">
+                    <span class="text-sm font-medium text-slate-600">{{ statusChamadoLabel(s) }}</span>
+                    <strong class="mt-1 block text-3xl text-brand">{{ painel.totais[s] ?? 0 }}</strong>
+                </Link>
+            </div>
+            <Link v-if="painel.atrasados !== null" href="/chamados" :data="{ prazo: 'atrasados', fila: painel.fila || undefined }" class="mt-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+                Fora do prazo de conclusão · {{ painel.atrasados }} →
+            </Link>
+            <div class="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex justify-between p-4">
+                    <h2 class="font-semibold text-slate-900">Chamados recentes</h2>
+                    <Link href="/chamados" class="text-sm font-semibold text-brand">Ver toda a fila →</Link>
                 </div>
+                <p v-if="!painel.recentes.length" class="p-4 text-sm text-slate-600">Nenhum chamado nesta fila.</p>
+                <Link v-for="item in painel.recentes" :key="item.id" :href="'/chamados/' + item.id" class="flex flex-wrap items-center gap-3 p-4 text-sm hover:bg-slate-50">
+                    <span class="min-w-0 flex-1 truncate font-medium text-slate-900">#{{ item.id }} · {{ item.titulo }}</span>
+                    <ChamadoBadge tipo="prioridade" :valor="item.prioridade" />
+                    <ChamadoBadge tipo="status" :valor="item.status" />
+                </Link>
             </div>
         </section>
 

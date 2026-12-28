@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ModuloController;
 use App\Http\Controllers\SetorController;
 use App\Http\Controllers\UnidadeController;
+use App\Modules\Chamados\Http\Controllers\ChamadoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LoginController::class, 'create'])->name('home');
@@ -15,7 +16,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::inertia('/dashboard', 'Dashboard')->name('dashboard');
+    Route::get('/dashboard', [ChamadoController::class, 'dashboard'])->name('dashboard');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/modulos', [ModuloController::class, 'selecionar'])->name('modulos.selecionar');

@@ -81,6 +81,12 @@ class SupervisorTest extends TestCase
         $this->colocarEmAtendimento($chamadoTi);
         $this->colocarEmAtendimento($chamadoAr);
 
+        $this->actingAs($supervisor)->get('/dashboard')
+            ->assertInertia(fn (Assert $page) => $page->has('painel.recentes', 2)->where('painel.totais.em_andamento', 2));
+        $this->assertStringNotContainsString('Aberto;', $this->get('/chamados/relatorio')->streamedContent());
+        $this->get('/chamados?busca=%23'.$chamadoManutencao->id)
+            ->assertInertia(fn (Assert $page) => $page->where('chamados.total', 0));
+
         $this->actingAs($supervisor)
             ->get(route('chamados.index'))
             ->assertOk()

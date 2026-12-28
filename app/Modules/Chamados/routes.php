@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'modulo:chamados'])->group(function () {
     Route::middleware('acesso:chamados,atendimentos,supervisao')->group(function () {
+        Route::get('/chamados/relatorio', [ChamadoController::class, 'relatorio'])->name('chamados.relatorio');
         Route::get('/chamados', [ChamadoController::class, 'index'])->name('chamados.index');
     });
 

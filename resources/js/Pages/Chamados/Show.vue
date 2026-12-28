@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { Link, router, useForm } from '@inertiajs/vue3';
+import ChamadoBadge from '@/Components/ChamadoBadge.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { usePermissions } from '@/composables/usePermissions';
 import {
     formatDateTimeBR,
     historicoTipoLabel,
-    prioridadeClasses,
-    prioridadeLabel,
-    statusChamadoClasses,
-    statusChamadoLabel,
     statusChecklistLabel,
 } from '@/utils/formatters';
 import type { ChamadoItem, TecnicoItem } from '@/types';
@@ -79,18 +76,8 @@ function gerarChecklist(): void {
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-6 py-5">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset"
-                                :class="statusChamadoClasses(chamado.status)"
-                            >
-                                {{ statusChamadoLabel(chamado.status) }}
-                            </span>
-                            <span
-                                class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset"
-                                :class="prioridadeClasses(chamado.prioridade)"
-                            >
-                                Prioridade {{ prioridadeLabel(chamado.prioridade) }}
-                            </span>
+                            <ChamadoBadge tipo="status" :valor="chamado.status" />
+                            <ChamadoBadge tipo="prioridade" :valor="chamado.prioridade" />
                             <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                                 {{ chamado.area?.nome ?? '—' }}
                             </span>
@@ -441,6 +428,7 @@ function gerarChecklist(): void {
                         class="overflow-hidden rounded-2xl border border-brand/20 bg-brand-light/70 p-5"
                     >
                         <p class="text-sm font-semibold text-brand">Chamado disponível para atendimento</p>
+                        <p v-if="iniciarForm.errors.tecnico_id" role="alert" class="text-sm text-red-700">{{ iniciarForm.errors.tecnico_id }}</p>
                         <p class="mt-1 text-sm text-slate-600">
                             Você é técnico da área {{ chamado.area?.nome }} e pode assumir este chamado. Nenhum formulário é necessário neste momento.
                         </p>

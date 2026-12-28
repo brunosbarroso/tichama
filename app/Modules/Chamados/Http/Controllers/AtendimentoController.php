@@ -4,6 +4,7 @@ namespace App\Modules\Chamados\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Chamados\Actions\IniciarAtendimento;
 use App\Modules\Chamados\Http\Requests\AtendimentoRequest;
 use App\Modules\Chamados\Http\Requests\ChamadoIniciarAtendimentoRequest;
 use App\Modules\Chamados\Models\Chamado;
@@ -20,27 +21,14 @@ class AtendimentoController extends Controller
     /**
      * Coloca o chamado "em atendimento" e designa o técnico responsável.
      */
-    public function iniciar(ChamadoIniciarAtendimentoRequest $request, Chamado $chamado): RedirectResponse
+    public function iniciar(ChamadoIniciarAtendimentoRequest $request, Chamado $chamado, IniciarAtendimento $iniciar): RedirectResponse
     {
         $user = $request->user();
         $tecnico = $user->deveDesignarTecnicoAoIniciar()
             ? User::findOrFail((int) $request->validated('tecnico_id'))
             : $user;
 
-        DB::transaction(function () use ($chamado, $tecnico, $user): void {
-            $chamado->update([
-                'status' => 'em_andamento',
-                'tecnico_id' => $tecnico->id,
-            ]);
-
-            $chamado->historicos()->create([
-                'user_id' => $user->id,
-                'tipo' => 'inicio',
-                'descricao' => $user->deveDesignarTecnicoAoIniciar()
-                    ? 'Chamado colocado em atendimento. Técnico designado: '.$tecnico->name.'.'
-                    : 'Técnico '.$tecnico->name.' assumiu o chamado.',
-            ]);
-        });
+        $iniciar->executar($chamado, $user, $tecnico);
 
         return redirect()
             ->route('chamados.show', $chamado)
@@ -109,6 +97,9 @@ class AtendimentoController extends Controller
         $tecnico = $chamado->tecnico ?? $request->user();
 
         DB::transaction(function () use ($chamado, $request, $dados, $tecnico) {
+            $chamado = Chamado::lockForUpdate()->findOrFail($chamado->id);
+            abort_unless($chamado->podeSerAtendidoPor($request->user()) && ! $chamado->atendimento()->exists(), 409);
+
             $atendimento = $chamado->atendimento()->create([
                 'tecnico_id' => $tecnico->id,
                 'definicao_problema_id' => $dados['definicao_problema_id'],

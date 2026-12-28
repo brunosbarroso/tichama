@@ -41,6 +41,65 @@ class ChamadoTest extends TestCase
         ]);
     }
 
+    public function test_queue_and_dashboard_use_the_same_status_counts(): void
+    {
+        foreach (['alta', 'media'] as $prioridade) {
+            Chamado::create([
+                'user_id' => $this->user->id,
+                'area_id' => $this->area->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Impressora do setor',
+                'descricao' => 'Sem impressão',
+                'prioridade' => $prioridade,
+                'status' => 'aberto',
+            ]);
+        }
+        $this->actingAs($this->user)->get('/chamados?busca=Impressora&prioridade=alta&fila=meus&status=aberto')
+            ->assertInertia(fn (Assert $page) => $page->where('chamados.total', 1)->where('chamados.data.0.prioridade', 'alta'));
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('painel.totais.aberto', 2));
+        $this->get('/chamados?status=invalido')->assertSessionHasErrors('status');
+    }
+
+    public function test_deadlines_only_include_pending_tickets_with_configured_priority(): void
+    {
+        config(['chamados.sla' => ['alta' => 4, 'baixa' => 0]]);
+        foreach ([['alta', 'aberto'], ['baixa', 'aberto'], ['alta', 'concluido']] as [$prioridade, $status]) {
+            Chamado::create([
+                'user_id' => $this->user->id,
+                'area_id' => $this->area->id,
+                'unidade_id' => $this->unidade->id,
+                'setor_id' => $this->setor->id,
+                'definicao_problema_id' => $this->definicao->id,
+                'titulo' => 'Falha na impressão',
+                'descricao' => 'Impressora sem resposta',
+                'prioridade' => $prioridade,
+                'status' => $status,
+            ]);
+        }
+        $this->actingAs($this->user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('painel.atrasados', 0));
+        $this->travel(5)->hours();
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('painel.atrasados', 1));
+        $this->get('/chamados?prazo=atrasados')->assertInertia(fn (Assert $page) => $page->where('chamados.total', 1));
+        $csv = $this->get('/chamados/relatorio?prazo=atrasados')->assertDownload('resumo-chamados.csv')->streamedContent();
+        $this->assertStringContainsString('Aberto;Alta;1', $csv);
+        $this->assertStringNotContainsString('Concluído', $csv);
+    }
+
+    public function test_login_limits_repeated_failed_attempts(): void
+    {
+        $credentials = ['username' => $this->user->username, 'password' => 'errada'];
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/login', $credentials)->assertSessionHasErrors('username');
+        }
+        $this->post('/login', $credentials)->assertSessionHasErrors('username');
+        $this->assertStringContainsString('Muitas tentativas', session('errors')->first('username'));
+        $this->travel(61)->seconds();
+        $this->post('/login', $credentials)->assertSessionHasErrors('username');
+        $this->assertStringNotContainsString('Muitas tentativas', session('errors')->first('username'));
+    }
+
     public function test_guests_are_redirected_from_chamados(): void
     {
         $this->get(route('chamados.index'))->assertRedirect(route('login'));
